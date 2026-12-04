@@ -1,0 +1,227 @@
+import Foundation
+
+nonisolated enum WindowsVersion: String, Codable, CaseIterable, Identifiable, Sendable {
+    case win11, win10, win81, win7
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .win11: "Windows 11"
+        case .win10: "Windows 10"
+        case .win81: "Windows 8.1"
+        case .win7: "Windows 7"
+        }
+    }
+}
+
+/// Impostazioni di esecuzione. Le stesse chiavi serviranno anche per le impostazioni del singolo gioco.
+nonisolated struct RunSettings: Codable, Hashable, Sendable {
+    var renderer: Renderer = .d3dmetal
+    var esync = true
+    var msync = true
+    var metalHUD = false
+    var retina = false
+    var advertiseAVX = true
+    var metalFX = false
+    var diagnostic = false
+    var env: [String: String] = [:]
+    var dllOverrides = ""
+
+    init() {}
+
+    // Decodifica tollerante: i campi mancanti prendono il valore di default.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = RunSettings()
+        renderer = (try? c.decode(Renderer.self, forKey: .renderer)) ?? d.renderer
+        esync = (try? c.decode(Bool.self, forKey: .esync)) ?? d.esync
+        msync = (try? c.decode(Bool.self, forKey: .msync)) ?? d.msync
+        metalHUD = (try? c.decode(Bool.self, forKey: .metalHUD)) ?? d.metalHUD
+        retina = (try? c.decode(Bool.self, forKey: .retina)) ?? d.retina
+        advertiseAVX = (try? c.decode(Bool.self, forKey: .advertiseAVX)) ?? d.advertiseAVX
+        metalFX = (try? c.decode(Bool.self, forKey: .metalFX)) ?? d.metalFX
+        diagnostic = (try? c.decode(Bool.self, forKey: .diagnostic)) ?? d.diagnostic
+        env = (try? c.decode([String: String].self, forKey: .env)) ?? d.env
+        dllOverrides = (try? c.decode(String.self, forKey: .dllOverrides)) ?? d.dllOverrides
+    }
+}
+
+/// Contenuto di `bottle.json`.
+nonisolated struct BottleFile: Codable, Hashable, Sendable {
+    var id = UUID()
+    var name: String
+    var engine: String?
+    var windows: WindowsVersion = .win10
+    var settings = RunSettings()
+    var created = Date.now
+    /// Programmi eseguiti di recente con «Esegui», il più recente per primo: percorsi relativi al C: (o assoluti).
+    var recent: [String]?
+}
+
+/// Una bottiglia: `<Libreria RMG>/Bottles/<cartella>/` con `bottle.json` e `prefix/`.
+nonisolated struct Bottle: Identifiable, Hashable, Sendable {
+    var file: BottleFile
+    var folder: URL
+    var id: UUID { file.id }
+    var name: String { file.name }
+    var prefix: URL { folder.appending(path: "prefix", directoryHint: .isDirectory) }
+    var driveC: URL { prefix.appending(path: "drive_c", directoryHint: .isDirectory) }
+    var logsDir: URL { Paths.logs.appending(path: Paths.safeName(name), directoryHint: .isDirectory) }
+    var isInitialized: Bool { Paths.exists(prefix.appending(path: "system.reg")) }
+
+    /// I programmi recenti che esistono ancora.
+    var recentPrograms: [URL] {
+        (file.recent ?? []).map { $0.hasPrefix("/") ? URL(filePath: $0) : driveC.appending(path: $0) }.filter { Paths.exists($0) }
+    }
+}
+
+@Observable
+final class BottleStore {
+    private(set) var bottles: [Bottle] = []
+
+    // Creazione in corso
+    private(set) var creatingName: String?
+    private(set) var createStep = ""
+    var createError: String?
+    private var createTask: Task<Void, Never>?
+
+    func reload(_ settings: AppSettings) {
+        guard let dir = settings.bottlesDir else { return } // disco scollegato: tengo l'ultimo elenco noto
+        let dirs = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []
+        bottles = dirs.compactMap { folder in
+            guard let data = try? Data(contentsOf: folder.appending(path: "bottle.json")),
+                  let file = try? Self.decoder.decode(BottleFile.self, from: data) else { return nil }
+            return Bottle(file: file, folder: folder)
+        }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    func bottle(_ id: UUID?) -> Bottle? { bottles.first { $0.id == id } }
+
+    func save(_ bottle: Bottle) {
+        try? Self.encoder.encode(bottle.file).write(to: bottle.folder.appending(path: "bottle.json"), options: .atomic)
+        if let i = bottles.firstIndex(where: { $0.id == bottle.id }) { bottles[i] = bottle }
+    }
+
+    /// Ricorda un programma eseguito nel container, per rilanciarlo senza sceglierlo di nuovo.
+    func remember(_ program: URL, in bottle: Bottle) {
+        guard var b = self.bottle(bottle.id) else { return }
+        let c = b.driveC.standardizedFileURL.path + "/"
+        let p = program.standardizedFileURL.path
+        let key = p.hasPrefix(c) ? String(p.dropFirst(c.count)) : p
+        var list = (b.file.recent ?? []).filter { $0 != key }
+        list.insert(key, at: 0)
+        b.file.recent = Array(list.prefix(6))
+        save(b)
+    }
+
+    private func uniqueFolder(for name: String, in dir: URL) -> URL {
+        var candidate = dir.appending(path: Paths.safeName(name), directoryHint: .isDirectory)
+        var n = 2
+        while Paths.exists(candidate) {
+            candidate = dir.appending(path: "\(Paths.safeName(name)) \(n)", directoryHint: .isDirectory)
+            n += 1
+        }
+        return candidate
+    }
+
+    // MARK: Creazione
+
+    func create(name: String, engine: Engine, windows: WindowsVersion, settings: AppSettings, runner: WineRunner,
+                completion: @escaping (Bottle?) -> Void) {
+        guard createTask == nil, let dir = settings.bottlesDir else { return }
+        createError = nil
+        creatingName = name
+        let folder = uniqueFolder(for: name, in: dir)
+        let bottle = Bottle(file: BottleFile(name: name, engine: engine.folder, windows: windows), folder: folder)
+
+        createTask = Task {
+            do {
+                createStep = "Preparo la cartella…"
+                try FileManager.default.createDirectory(at: bottle.prefix, withIntermediateDirectories: true)
+                save(bottle)
+
+                createStep = "Preparo Windows… può volerci un minuto"
+                try await runner.runAndWait(["wineboot", "--init"], in: bottle, engine: engine, logName: "wineboot", neutral: true)
+
+                createStep = "Imposto \(windows.title)…"
+                try await runner.runAndWait(["winecfg", "-v", windows.rawValue], in: bottle, engine: engine, logName: "winecfg", neutral: true)
+
+                createStep = "Sistemo le cartelle utente…"
+                Self.detachUserFolders(bottle)
+
+                guard bottle.isInitialized else {
+                    throw RMGError.message("Windows non è stato preparato correttamente. Guarda il log in \(bottle.logsDir.path).")
+                }
+                reload(settings)
+                completion(self.bottle(bottle.id))
+            } catch {
+                await runner.killAll(bottle, engine: engine)
+                // Cartella appena creata da questa procedura: la rimuovo solo se l'utente ha annullato.
+                if error is CancellationError {
+                    try? FileManager.default.removeItem(at: folder)
+                } else {
+                    createError = error.localizedDescription
+                }
+                reload(settings)
+                completion(nil)
+            }
+            creatingName = nil
+            createTask = nil
+        }
+    }
+
+    func cancelCreate() { createTask?.cancel() }
+
+    /// Wine collega Documenti, Scrivania ecc. alle cartelle del Mac. Le rendo cartelle vere dentro la bottiglia,
+    /// così salvataggi e impostazioni dei giochi viaggiano con la libreria (anche su SSD esterno).
+    /// Rimuove solo i link simbolici, mai il loro contenuto.
+    static func detachUserFolders(_ bottle: Bottle) {
+        let fm = FileManager.default
+        let users = bottle.driveC.appending(path: "users")
+        let people = ((try? fm.contentsOfDirectory(at: users, includingPropertiesForKeys: nil)) ?? [])
+            .filter { $0.lastPathComponent != "Public" }
+        for user in people {
+            for item in (try? fm.contentsOfDirectory(at: user, includingPropertiesForKeys: nil)) ?? [] {
+                guard let dest = try? fm.destinationOfSymbolicLink(atPath: item.path), dest.hasPrefix("/") else { continue }
+                try? fm.removeItem(at: item) // rimuove il link, non la cartella del Mac
+                try? fm.createDirectory(at: item, withIntermediateDirectories: true)
+                // Wine sostituisce le cartelle vuote con link all'aggiornamento del prefix: un file le tiene "piene".
+                fm.createFile(atPath: item.appending(path: ".rmg").path, contents: nil)
+            }
+        }
+    }
+
+    // MARK: Duplica / Elimina
+
+    func duplicate(_ bottle: Bottle, settings: AppSettings) async throws {
+        guard let dir = settings.bottlesDir else { return }
+        let name = "\(bottle.name) copia"
+        let dest = uniqueFolder(for: name, in: dir)
+        let status = try await Shell.run(URL(filePath: "/usr/bin/ditto"), [bottle.folder.path, dest.path])
+        guard status == 0 else { throw RMGError.message("Copia non riuscita (codice \(status)).") }
+        var copy = Bottle(file: bottle.file, folder: dest)
+        copy.file.id = UUID()
+        copy.file.name = name
+        copy.file.created = .now
+        save(copy)
+        reload(settings)
+    }
+
+    /// Sposta la bottiglia nel Cestino (recuperabile). Da chiamare solo dopo la conferma dell'utente.
+    func moveToTrash(_ bottle: Bottle, settings: AppSettings) throws {
+        try FileManager.default.trashItem(at: bottle.folder, resultingItemURL: nil)
+        reload(settings)
+    }
+
+    static let encoder: JSONEncoder = {
+        let e = JSONEncoder()
+        e.outputFormatting = [.prettyPrinted, .sortedKeys]
+        e.dateEncodingStrategy = .iso8601
+        return e
+    }()
+
+    static let decoder: JSONDecoder = {
+        let d = JSONDecoder()
+        d.dateDecodingStrategy = .iso8601
+        return d
+    }()
+}

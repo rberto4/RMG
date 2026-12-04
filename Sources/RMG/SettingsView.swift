@@ -1,0 +1,289 @@
+import AppKit
+import SwiftUI
+
+struct SettingsView: View {
+    @Environment(AppSettings.self) private var settings
+    @Environment(BottleStore.self) private var bottles
+    @Environment(LibraryStore.self) private var library
+    @Environment(WineRunner.self) private var runner
+    @ViewState private var volume: VolumeInfo?
+    @ViewState private var usbSpeed: Int64?
+    @ViewState private var blockedReason: String?
+    @ViewState private var caseSensitiveCandidate: URL?
+    @ViewState private var existingLibrary: URL?
+    @ViewState private var moveTarget: LogRef?
+    @ViewState private var spotlightExcluded = false
+
+    var body: some View {
+        Form {
+            Section {
+                LabeledContent("Cartella") {
+                    Text(settings.libraryURL.path)
+                        .textSelection(.enabled)
+                        .lineLimit(2)
+                        .truncationMode(.middle)
+                }
+                if let volume {
+                    LabeledContent("Disco", value: "\(volume.name) · \(volume.formatDescription)\(volume.isInternal ? "" : " · esterno")")
+                    if let usbSpeed {
+                        LabeledContent("Collegamento") {
+                            Text(usbSpeed >= 1_000_000_000 ? "USB \(usbSpeed / 1_000_000_000) Gb/s" : "USB \(usbSpeed / 1_000_000) Mb/s (lento)")
+                                .foregroundStyle(usbSpeed < 5_000_000_000 ? .orange : .primary)
+                        }
+                    }
+                    LabeledContent("Spazio libero") {
+                        Text(Paths.bytes(volume.freeBytes))
+                            .font(.title3.weight(.semibold).monospacedDigit())
+                            .foregroundStyle(volume.freeBytes < 130_000_000_000 ? .orange : .primary)
+                    }
+                }
+                LabeledContent("Stato") {
+                    if settings.libraryRoot != nil {
+                        StatusBadge(text: "Disponibile", color: .green)
+                    } else {
+                        StatusBadge(text: "Disco non collegato", color: .orange)
+                    }
+                }
+                HStack {
+                    Button("Scegli cartella…", systemImage: "folder.badge.gearshape", action: chooseFolder)
+                        .buttonStyle(.glassProminent)
+                    Button("Mostra nel Finder", systemImage: "folder") {
+                        NSWorkspace.shared.activateFileViewerSelecting([settings.libraryURL])
+                    }
+                    .buttonStyle(.glass)
+                    .disabled(settings.libraryRoot == nil)
+                    if !settings.isDefaultLibrary {
+                        Button("Usa la cartella predefinita") { apply(Paths.defaultLibrary) }
+                            .buttonStyle(.glass)
+                    }
+                }
+            } header: {
+                Text("Archiviazione")
+            } footer: {
+                Text("La Libreria RMG contiene container, giochi e copertine. Può stare su un SSD esterno formattato APFS.")
+            }
+
+            if let volume, !volume.isInternal {
+                Section {
+                    LabeledContent("Spotlight") {
+                        if spotlightExcluded {
+                            StatusBadge(text: "Escluso", color: .green)
+                        } else {
+                            Button("Escludi il disco da Spotlight") { excludeFromSpotlight(volume) }
+                        }
+                    }
+                } footer: {
+                    Text("Spotlight indicizzerebbe migliaia di file dei giochi rallentando il disco. L'esclusione vale per tutto il disco «\(volume.name)».")
+                }
+            }
+
+            Section {
+                SecureField("API key", text: Binding(get: { settings.steamGridDBKey }, set: { settings.steamGridDBKey = $0 }),
+                            prompt: Text("facoltativa"))
+            } header: {
+                Text("Copertine")
+            } footer: {
+                Text("Con una API key gratuita di SteamGridDB (steamgriddb.com → Preferenze → API) RMG scarica copertine e sfondi. A SteamGridDB viene inviato solo il nome del gioco.")
+            }
+
+            Section("Sistema") {
+                LabeledContent("Rosetta 2") {
+                    if Rosetta.isInstalled {
+                        StatusBadge(text: "Installata", color: .green)
+                    } else {
+                        Button("Installa Rosetta") { Task { _ = await Rosetta.install() } }
+                    }
+                }
+                LabeledContent("Dati dell'app") {
+                    Button("Mostra nel Finder") { NSWorkspace.shared.activateFileViewerSelecting([Paths.appSupport]) }
+                }
+                LabeledContent("Log") {
+                    Button("Mostra nel Finder") {
+                        Paths.ensure(Paths.logs)
+                        NSWorkspace.shared.activateFileViewerSelecting([Paths.logs])
+                    }
+                }
+            }
+
+            ComponentsSection()
+        }
+        .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
+        .rmgBackground()
+        .navigationTitle("Impostazioni")
+        .task(id: settings.libraryRoot) {
+            volume = VolumeInfo.of(settings.libraryRoot ?? Paths.home)
+            usbSpeed = settings.libraryRoot.flatMap { VolumeInfo.usbLinkSpeed(of: $0) }
+            spotlightExcluded = volume.map { Paths.exists($0.mountPoint.appending(path: ".metadata_never_index")) } ?? false
+        }
+        .sheet(item: $moveTarget) { MoveLibrarySheet(destination: $0.url) }
+        .alert("Qui c'è già una Libreria RMG", isPresented: .constant(existingLibrary != nil)) {
+            Button("Usa quella libreria") {
+                if let url = existingLibrary { switchLibrary(to: url) }
+                existingLibrary = nil
+            }
+            Button("Annulla", role: .cancel) { existingLibrary = nil }
+        } message: {
+            Text("La cartella «\(existingLibrary?.lastPathComponent ?? "")» contiene già dei container o una library.json. Puoi usarla così com'è: la libreria attuale resta dov'è.")
+        }
+        .alert("Questo disco non va bene", isPresented: .constant(blockedReason != nil)) {
+            Button("Apri Utility Disco") {
+                NSWorkspace.shared.open(URL(filePath: "/System/Applications/Utilities/Disk Utility.app"))
+                blockedReason = nil
+            }
+            Button("Annulla", role: .cancel) { blockedReason = nil }
+        } message: {
+            Text((blockedReason ?? "") + "\n\nPuoi inizializzarlo in APFS con Utility Disco. Attenzione: inizializzare cancella tutto il contenuto del disco, quindi prima sposta altrove quello che ti serve.")
+        }
+        .alert("Disco APFS sensibile alle maiuscole", isPresented: .constant(caseSensitiveCandidate != nil)) {
+            Button("Usa comunque") {
+                if let url = caseSensitiveCandidate { apply(url) }
+                caseSensitiveCandidate = nil
+            }
+            Button("Annulla", role: .cancel) { caseSensitiveCandidate = nil }
+        } message: {
+            Text("Windows non distingue maiuscole e minuscole nei nomi dei file: alcuni giochi possono non trovare i propri file. È consigliato APFS normale.")
+        }
+    }
+
+    private func chooseFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.prompt = "Usa questa cartella"
+        panel.message = "Scegli dove tenere la Libreria RMG (container, giochi, copertine)."
+        guard panel.runModal() == .OK, var url = panel.url, let vol = VolumeInfo.of(url) else { return }
+        // Se scelgo la radice di un disco, creo una cartella dedicata.
+        if url.standardizedFileURL == vol.mountPoint.standardizedFileURL {
+            url = url.appending(path: "RMG Library", directoryHint: .isDirectory)
+        }
+        switch vol.verdict {
+        case .blocked(let reason): blockedReason = reason
+        case .caseSensitive: caseSensitiveCandidate = url
+        case .ok: apply(url)
+        }
+    }
+
+    private func apply(_ url: URL) {
+        guard url.standardizedFileURL != settings.libraryURL.standardizedFileURL else { return }
+        let fm = FileManager.default
+        let destBottles = (try? fm.contentsOfDirectory(atPath: url.appending(path: "Bottles").path)) ?? []
+        let destHasLibrary = Paths.exists(url.appending(path: "library.json")) || destBottles.contains { !$0.hasPrefix(".") }
+        let currentHasContent = settings.libraryRoot != nil && (!bottles.bottles.isEmpty || !library.games.isEmpty)
+        if destHasLibrary {
+            existingLibrary = url
+        } else if currentHasContent {
+            moveTarget = LogRef(url: url)
+        } else {
+            switchLibrary(to: url)
+        }
+    }
+
+    private func switchLibrary(to url: URL) {
+        settings.setLibrary(url)
+        bottles.reload(settings)
+        library.load(settings)
+        runner.watch(bottles.bottles)
+    }
+
+    private func excludeFromSpotlight(_ volume: VolumeInfo) {
+        FileManager.default.createFile(atPath: volume.mountPoint.appending(path: ".metadata_never_index").path, contents: nil)
+        spotlightExcluded = Paths.exists(volume.mountPoint.appending(path: ".metadata_never_index"))
+    }
+}
+
+/// Sposta (stesso disco) o copia e verifica (disco diverso) tutta la Libreria RMG.
+struct MoveLibrarySheet: View {
+    let destination: URL
+    @Environment(\.dismiss) private var dismiss
+    @Environment(AppSettings.self) private var settings
+    @Environment(BottleStore.self) private var bottles
+    @Environment(LibraryStore.self) private var library
+    @Environment(WineRunner.self) private var runner
+    @ViewState private var job: CopyJob?
+    @ViewState private var size: Int64?
+    @ViewState private var oldRoot: URL?
+    @ViewState private var askTrash = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Sposta la Libreria RMG").font(.title2.weight(.semibold))
+            Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 6) {
+                GridRow { Text("Da").foregroundStyle(.secondary); Text(settings.libraryURL.path).lineLimit(1).truncationMode(.middle) }
+                GridRow { Text("A").foregroundStyle(.secondary); Text(destination.path).lineLimit(1).truncationMode(.middle) }
+                GridRow { Text("Dimensione").foregroundStyle(.secondary); Text(size.map(Paths.bytes) ?? "calcolo…") }
+                GridRow {
+                    Text("Spazio libero").foregroundStyle(.secondary)
+                    Text(VolumeInfo.of(destination.deletingLastPathComponent()).map { Paths.bytes($0.freeBytes) } ?? "?")
+                }
+            }
+            .font(.callout)
+
+            if !runner.running.isEmpty {
+                Label("Chiudi prima i giochi e i programmi in esecuzione.", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+            }
+            if let job {
+                switch job.state {
+                case .measuring: ProgressView { Text("Calcolo la dimensione…") }
+                case .copying:
+                    ProgressView(value: job.progress) {
+                        Text("\(Paths.bytes(job.copiedBytes)) di \(Paths.bytes(job.totalBytes))")
+                    } currentValueLabel: { Text(job.remainingText ?? "") }
+                case .verifying: ProgressView { Text("Verifico la copia file per file…") }
+                case .done: Label(job.move ? "Libreria spostata." : "Copia verificata: ora RMG usa la nuova posizione.", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                case .failed(let msg): Label(msg, systemImage: "xmark.octagon.fill").foregroundStyle(.red)
+                case .idle: EmptyView()
+                }
+            } else {
+                Text(CopyJob.sameVolume(settings.libraryURL, destination)
+                     ? "Stesso disco: lo spostamento è istantaneo."
+                     : "Disco diverso: RMG copia tutto, verifica la copia e solo dopo, se vuoi, sposta l'originale nel Cestino.")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+            HStack {
+                Spacer()
+                if job?.isRunning == true {
+                    Button("Annulla", role: .cancel) { job?.cancel() }
+                } else if job?.state == .done {
+                    Button("Fine") { dismiss() }.keyboardShortcut(.defaultAction)
+                } else {
+                    Button("Annulla", role: .cancel) { dismiss() }
+                    Button("Sposta qui", action: start)
+                        .buttonStyle(.glassProminent)
+                        .keyboardShortcut(.defaultAction)
+                        .disabled(!runner.running.isEmpty || settings.libraryRoot == nil)
+                }
+            }
+        }
+        .padding(24)
+        .frame(width: 560, height: 360)
+        .interactiveDismissDisabled(job?.isRunning == true)
+        .task { if let root = settings.libraryRoot { size = await Shell.diskUsage(root) } }
+        .alert("Spostare nel Cestino la libreria originale?", isPresented: $askTrash) {
+            Button("Sposta nel Cestino", role: .destructive) {
+                if let oldRoot { try? FileManager.default.trashItem(at: oldRoot, resultingItemURL: nil) }
+            }
+            Button("Tieni l'originale", role: .cancel) {}
+        } message: {
+            Text("La copia in «\(destination.path)» è stata verificata. L'originale in «\(oldRoot?.path ?? "")» occupa \(size.map(Paths.bytes) ?? "?"): finisce nel Cestino, da cui puoi ancora recuperarlo.")
+        }
+    }
+
+    private func start() {
+        guard let root = settings.libraryRoot else { return }
+        let move = CopyJob.sameVolume(root, destination)
+        let j = CopyJob(source: root, destination: destination, move: move)
+        job = j
+        j.start { ok in
+            guard ok else { return }
+            oldRoot = root
+            settings.setLibrary(destination)
+            bottles.reload(settings)
+            library.load(settings)
+            runner.watch(bottles.bottles)
+            if !move { askTrash = true }
+        }
+    }
+}

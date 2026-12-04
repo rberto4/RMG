@@ -1,0 +1,135 @@
+<p align="center">
+  <img src="docs/icon.png" width="160" alt="Icona di RMG">
+</p>
+
+<h1 align="center">RMG – Roberto Mac Gaming</h1>
+
+<p align="center">
+  <b>I tuoi giochi Windows su Mac, in una libreria che sembra Apple Games.</b><br>
+  App nativa per macOS 27 · Swift 6 + SwiftUI · Apple Silicon
+</p>
+
+<p align="center">
+  <img alt="macOS 27+" src="https://img.shields.io/badge/macOS-27%2B-8e44ad">
+  <img alt="Apple Silicon" src="https://img.shields.io/badge/Apple%20Silicon-M1%20o%20successivi-8e44ad">
+  <img alt="Swift 6" src="https://img.shields.io/badge/Swift-6.2-f05138">
+  <img alt="Stato" src="https://img.shields.io/badge/stato-in%20sviluppo%20(verso%20la%200.1)-lightgrey">
+</p>
+
+---
+
+RMG raccoglie i giochi Windows in una libreria con copertine e li avvia con un clic. Sotto usa **Wine** e la traduzione grafica di Apple **D3DMetal** (Game Porting Toolkit). L'utente però non vede niente di tutto questo: niente prefix, niente variabili d'ambiente, niente terminale.
+
+Per ora è pensata per **GTA V Enhanced** e **Red Dead Redemption 2** con il Rockstar Games Launcher, e per i giochi dell'**Epic Games Store**. Le regole però sono uguali per tutti i giochi: RMG non contiene impostazioni scritte a mano per singoli titoli.
+
+> [!NOTE]
+> RMG è in sviluppo. La prima versione installabile (**0.1**) arriverà nelle [Release](../../releases) come DMG firmato. Nel frattempo si può compilare dai sorgenti (vedi sotto).
+
+## Cosa fa
+
+- **Libreria in stile Apple Games**: grande immagine del gioco in primo piano, riga «Continua a giocare» e griglia di copertine. Copertine e sfondi arrivano da SteamGridDB, con una API key gratuita facoltativa.
+- **Container**: ogni container è un piccolo «PC Windows» isolato, in cui installare un launcher (Rockstar, Epic, Steam…) e i suoi giochi. Si creano con un nome e un clic.
+- **Aggiungi un gioco**: si sceglie l'eseguibile e RMG lo mette in libreria con le impostazioni giuste per il container.
+- **Esegui**: rilancia l'ultimo programma usato nel container e tiene a portata di mano i 6 più recenti.
+- **Grafica a scelta, senza configurare nulla**:
+
+  | Grafica | Per cosa |
+  |---|---|
+  | **D3DMetal** | DirectX 11 e 12 tradotti da Apple: la scelta migliore per i giochi recenti |
+  | **DXVK** | DirectX 9–11 via Vulkan: giochi vecchi, launcher e installer |
+  | **DXMT** | DirectX 10–11 direttamente su Metal (sperimentale) |
+  | **WineD3D** | Lento ma compatibile con quasi tutto |
+
+- **Diagnosi automatica**: se un gioco si chiude entro 20 secondi, RMG legge il log. Quando la causa è chiara (per esempio un gioco DirectX 10 con D3DMetal) propone il pulsante per correggerla.
+- **Anti-cheat riconosciuto**: BattlEye, Easy Anti-Cheat, Vanguard, Ricochet, EA Javelin… li riconosce dai file del gioco e spiega subito perché il multiplayer potrebbe non funzionare.
+- **Mostra FPS** con l'HUD di Metal e **Modalità Retina** per usare la risoluzione piena dello schermo.
+- **Libreria anche su SSD esterno** (APFS), con spostamento guidato.
+- **Guida integrata** in italiano: quale grafica scegliere, launcher che restano neri, prestazioni, anti-cheat.
+- **Aggiornamento di D3DMetal**: quando Apple pubblica un nuovo Game Porting Toolkit, basta scegliere il DMG. La versione precedente resta salvata e si può tornare indietro.
+- **Niente cancellazioni a sorpresa**: container, giochi e componenti vengono eliminati solo dopo una conferma esplicita, e finiscono nel Cestino.
+
+## Requisiti
+
+- Mac con **Apple Silicon** (sviluppata e provata su MacBook Pro M1 Pro).
+- **macOS 27** o successivo.
+- **Rosetta 2**: i giochi Windows sono programmi Intel. Se manca, RMG chiede di installarla.
+- Per ora, **[Sikarugir](https://github.com/Sikarugir-App/Sikarugir) installato una volta**. Al primo avvio RMG copia da lì i componenti Windows già compilati (Wine, D3DMetal, DXVK, DXMT). Dopo la copia, Sikarugir si può anche disinstallare. Si installa con `brew install --cask Sikarugir-App/sikarugir/sikarugir`.
+
+## Installazione
+
+### Dalla release (presto)
+
+1. Scarica `RMG-0.1.dmg` dalle [Release](../../releases).
+2. Trascina **RMG** in **Applicazioni**.
+3. Aprila. Al primo avvio prepara i componenti Windows da sola (ci vuole circa un minuto).
+
+### Dai sorgenti
+
+Bastano i **Command Line Tools** di Apple: Xcode non serve.
+
+```bash
+xcode-select --install          # se non ci sono già
+git clone https://github.com/rberto4/RMG.git
+cd RMG
+./make-app.sh                   # compila in Release, firma ad-hoc e installa ~/Applications/RMG.app
+```
+
+Per lo sviluppo basta `swift build && swift run`.
+
+## Primi passi
+
+1. **Container → Nuovo container**: dagli un nome, per esempio «Rockstar».
+2. Nel container, **Esegui un programma…**: scegli il setup del launcher (per esempio `Rockstar-Games-Launcher.exe`). Gli installer usano già la grafica giusta da soli.
+3. Accedi al launcher e scarica il gioco.
+4. **Libreria → Aggiungi gioco**: scegli il container e l'eseguibile del gioco (o del launcher).
+5. Premi **Gioca**.
+
+Se qualcosa non parte, la pagina **Guida** dell'app spiega i casi più comuni passo per passo.
+
+## Come funziona
+
+```mermaid
+flowchart LR
+    UI["RMG (SwiftUI)"] -->|avvia| W["Wine x86_64<br/>(sotto Rosetta 2)"]
+    W --> C["Container<br/>(prefix Windows)"]
+    W -->|DirectX 11/12| D["D3DMetal"]
+    W -->|DirectX 9–11| V["DXVK → MoltenVK"]
+    W -->|DirectX 10/11| X["DXMT"]
+    D & V & X --> M["Metal"]
+```
+
+- **Niente Wine da compilare**: RMG riusa i motori già pronti di Sikarugir e li copia nella sua cartella, così restano indipendenti.
+- **La grafica si sceglie con variabili d'ambiente** (le stesse di Sikarugir), senza toccare i file di Windows del container. Cambiare grafica è istantaneo e reversibile.
+- **Regole generiche, mai preset per gioco**: gli installer usano DXVK, gli anti-cheat si riconoscono dai file e la diagnosi legge i log. Quello che riguarda un gioco specifico sta nella Guida, non nel codice.
+- **Tutto in JSON leggibile**: impostazioni, container e libreria sono semplici file `.json`.
+
+I dettagli tecnici (struttura dei file, dove stanno i dati, come rigenerare l'icona) sono in **[docs/ARCHITETTURA.md](docs/ARCHITETTURA.md)**.
+
+## Limiti noti
+
+- **Anti-cheat a livello kernel** (Vanguard, Ricochet, alcune versioni di BattlEye/EAC): i giochi che li usano in multiplayer non funzionano con Wine. RMG lo segnala, ma non può risolverlo.
+- **MetalFX al posto di DLSS**: su macOS 27 può far chiudere subito il gioco. È un'opzione sperimentale, spenta di default.
+- **Launcher basati su Chromium** (Rockstar, Epic) a volte restano bianchi o neri al primo avvio: la Guida spiega come risolvere.
+
+## Roadmap
+
+- [x] Container, libreria, avvio dei giochi, scelta della grafica
+- [x] Diagnosi dei crash, riconoscimento degli anti-cheat, Guida
+- [x] Libreria su SSD esterno, aggiornamento di D3DMetal
+- [x] Interfaccia in stile Apple Games, accento viola
+- [ ] Primo avvio guidato
+- [ ] Comandi nella barra dei menu e scorciatoie da tastiera
+- [ ] Log in una finestra separata
+- [ ] **0.1**: DMG firmato e notarizzato nelle Release
+
+## Ringraziamenti
+
+RMG esiste grazie al lavoro di altri progetti:
+
+- [Wine](https://www.winehq.org) – lo strato di compatibilità Windows.
+- [Sikarugir](https://github.com/Sikarugir-App/Sikarugir) – i motori Wine già compilati per macOS che RMG riusa.
+- [Game Porting Toolkit / D3DMetal](https://developer.apple.com/games/game-porting-toolkit/) di Apple.
+- [DXVK](https://github.com/doitsujin/dxvk), [MoltenVK](https://github.com/KhronosGroup/MoltenVK) e [DXMT](https://github.com/3Shain/dxmt).
+- [SteamGridDB](https://www.steamgriddb.com) – copertine e sfondi.
+
+RMG non è affiliata ad Apple, Rockstar Games, Epic Games né ai progetti qui sopra. I giochi vanno acquistati regolarmente: RMG non distribuisce né modifica giochi.

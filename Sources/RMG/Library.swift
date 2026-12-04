@@ -1,0 +1,158 @@
+import AppKit
+import Foundation
+
+/// Un gioco della libreria. Tutti i percorsi sono relativi: l'exe al `drive_c` della bottiglia, le copertine a `Covers/`.
+nonisolated struct Game: Codable, Identifiable, Hashable, Sendable {
+    var id = UUID()
+    var name: String
+    var bottleID: UUID
+    var bottleName: String          // per mostrarla anche a disco scollegato
+    var exe: String                 // es. "Program Files/Rockstar Games/Grand Theft Auto V Enhanced/PlayGTAV.exe"
+    var arguments = ""
+    var settings: RunSettings?      // nil = usa quelle della bottiglia
+    var cover: String?
+    var hero: String?
+    var playSeconds: Double = 0
+    var lastPlayed: Date?
+    var lastSessionSeconds: Double?
+    var added = Date.now
+
+    /// Cartella dell'exe in formato Windows, per riconoscere i processi del gioco (es. GTA5_Enhanced.exe lanciato da PlayGTAV.exe).
+    var windowsDir: String {
+        let dir = (exe as NSString).deletingLastPathComponent
+        return "C:\\" + dir.replacing("/", with: "\\") + "\\"
+    }
+
+    var argumentList: [String] { Self.splitArguments(arguments) }
+
+    /// Divide gli argomenti rispettando le virgolette: `-a "due parole"` → ["-a", "due parole"].
+    static func splitArguments(_ s: String) -> [String] {
+        var out: [String] = [], cur = "", quoted = false
+        for ch in s {
+            if ch == "\"" { quoted.toggle(); continue }
+            if ch == " " && !quoted {
+                if !cur.isEmpty { out.append(cur); cur = "" }
+            } else {
+                cur.append(ch)
+            }
+        }
+        if !cur.isEmpty { out.append(cur) }
+        return out
+    }
+}
+
+nonisolated struct LibraryFile: Codable, Sendable {
+    var games: [Game] = []
+}
+
+/// `library.json` vive nella Libreria RMG (così un altro Mac la ritrova). Una copia, con le copertine,
+/// resta in cache sul Mac: i giochi si vedono anche quando l'SSD è scollegato.
+@Observable
+final class LibraryStore {
+    private(set) var games: [Game] = []
+
+    static let cacheDir = Paths.appSupport.appending(path: "Cache", directoryHint: .isDirectory)
+    static let cacheFile = cacheDir.appending(path: "library.json")
+    static let coverCache = cacheDir.appending(path: "Covers", directoryHint: .isDirectory)
+
+    func load(_ settings: AppSettings) {
+        let file = settings.libraryRoot?.appending(path: "library.json")
+        if let file, let data = try? Data(contentsOf: file),
+           let lib = try? BottleStore.decoder.decode(LibraryFile.self, from: data) {
+            games = lib.games
+            writeCache()
+        } else if settings.libraryRoot != nil {
+            games = [] // libreria nuova e vuota
+        } else if let data = try? Data(contentsOf: Self.cacheFile),
+                  let lib = try? BottleStore.decoder.decode(LibraryFile.self, from: data) {
+            games = lib.games // disco scollegato: mostro l'ultimo stato noto
+        }
+    }
+
+    func save(_ settings: AppSettings) {
+        guard let root = settings.libraryRoot else { return }
+        try? BottleStore.encoder.encode(LibraryFile(games: games)).write(to: root.appending(path: "library.json"), options: .atomic)
+        writeCache()
+    }
+
+    private func writeCache() {
+        Paths.ensure(Self.cacheDir)
+        try? BottleStore.encoder.encode(LibraryFile(games: games)).write(to: Self.cacheFile, options: .atomic)
+    }
+
+    func game(_ id: UUID?) -> Game? { games.first { $0.id == id } }
+
+    func add(_ game: Game, settings: AppSettings) {
+        games.append(game)
+        save(settings)
+    }
+
+    func update(_ game: Game, settings: AppSettings) {
+        guard let i = games.firstIndex(where: { $0.id == game.id }) else { return }
+        games[i] = game
+        save(settings)
+    }
+
+    /// Toglie il gioco dalla libreria. Non tocca i file del gioco né la bottiglia.
+    func remove(_ game: Game, settings: AppSettings) {
+        games.removeAll { $0.id == game.id }
+        save(settings)
+    }
+
+    func recordSession(_ id: UUID, seconds: Double, settings: AppSettings) {
+        guard var g = game(id) else { return }
+        g.playSeconds += seconds
+        g.lastSessionSeconds = seconds
+        g.lastPlayed = .now
+        update(g, settings: settings)
+    }
+
+    var lastPlayed: Game? {
+        games.filter { $0.lastPlayed != nil }.max { $0.lastPlayed! < $1.lastPlayed! }
+    }
+
+    // MARK: Copertine
+
+    enum ArtKind: String { case cover, hero }
+
+    func artURL(_ game: Game, _ kind: ArtKind, settings: AppSettings) -> URL? {
+        guard let name = kind == .cover ? game.cover : game.hero else { return nil }
+        if let dir = settings.coversDir, Paths.exists(dir.appending(path: name)) { return dir.appending(path: name) }
+        let cached = Self.coverCache.appending(path: name)
+        return Paths.exists(cached) ? cached : nil
+    }
+
+    /// Salva un'immagine (dati originali) come copertina o sfondo del gioco, nella libreria e nella cache del Mac.
+    func setArt(_ data: Data, ext: String, kind: ArtKind, for id: UUID, settings: AppSettings) {
+        guard var g = game(id), let dir = settings.coversDir else { return }
+        // Nome nuovo a ogni cambio, così le viste ricaricano l'immagine.
+        let name = "\(id.uuidString)-\(kind.rawValue)-\(Int(Date.now.timeIntervalSince1970)).\(ext)"
+        let old = kind == .cover ? g.cover : g.hero
+        Paths.ensure(dir)
+        Paths.ensure(Self.coverCache)
+        try? data.write(to: dir.appending(path: name))
+        try? data.write(to: Self.coverCache.appending(path: name))
+        if let old { // vecchia immagine gestita da RMG, non un file dell'utente
+            try? FileManager.default.removeItem(at: dir.appending(path: old))
+            try? FileManager.default.removeItem(at: Self.coverCache.appending(path: old))
+        }
+        if kind == .cover { g.cover = name } else { g.hero = name }
+        update(g, settings: settings)
+    }
+
+    func setArt(fromFile url: URL, kind: ArtKind, for id: UUID, settings: AppSettings) {
+        guard let data = try? Data(contentsOf: url), NSImage(data: data) != nil else { return }
+        let ext = url.pathExtension.isEmpty ? "png" : url.pathExtension.lowercased()
+        setArt(data, ext: ext, kind: kind, for: id, settings: settings)
+    }
+}
+
+extension Double {
+    /// "12 h 5 min", "8 min", "meno di un minuto"
+    var playTimeText: String {
+        let minutes = Int(self / 60)
+        if minutes < 1 { return "meno di un minuto" }
+        if minutes < 60 { return "\(minutes) min" }
+        return "\(minutes / 60) h \(minutes % 60) min"
+    }
+}

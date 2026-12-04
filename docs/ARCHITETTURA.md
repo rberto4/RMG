@@ -1,0 +1,122 @@
+# Architettura di RMG
+
+Note tecniche per chi sviluppa RMG. Per l'uso dell'app vedi il [README](../README.md) e la pagina Guida dentro l'app (`Resources/Guida.md`).
+
+## Principi
+
+1. **Wine non si compila**: RMG riusa i motori già compilati di Sikarugir.
+2. **Semplicità**: pochi file, `@Observable`, persistenza in JSON.
+3. **Nessuna configurazione manuale** per l'utente.
+4. **Interfaccia in italiano**. Nei testi per l'utente non si nominano il motore, Sikarugir o Wine. Le bottiglie si chiamano «container» e le opzioni tecniche stanno sotto «Avanzate».
+5. **Mai cancellare file dell'utente** (container, giochi, motori) senza una conferma esplicita nell'interfaccia. Quello che si elimina finisce nel Cestino.
+6. **Niente preset per singoli giochi**: solo regole generiche, più i consigli nella Guida.
+
+## Compilare
+
+Bastano i Command Line Tools (Swift 6.2, SDK macOS 27):
+
+```bash
+swift build                 # debug
+./make-app.sh               # Release + bundle firmato ad-hoc in ~/Applications/RMG.app
+```
+
+Il package imposta `.defaultIsolation(MainActor.self)`. Le costanti statiche usate fuori dal main actor vanno marcate `nonisolated`.
+
+Con i soli Command Line Tools la macro `@State` di macOS 27 non è disponibile. Per questo nel codice si usa `@ViewState`, un alias del property wrapper `SwiftUI.State` definito in `RMGApp.swift`.
+
+## File sorgente
+
+| File | Contenuto |
+|---|---|
+| `RMGApp.swift` | `@main`, barra laterale, store nell'environment, controllo di Rosetta |
+| `Theme.swift` | Viola di sistema (`systemPurple`), sfondo con bagliori, `SectionHeader`, `GlyphTile`, `SidebarRow` |
+| `Engines.swift` / `EnginesView.swift` | Import dei motori da Sikarugir, renderer, aggiornamento di D3DMetal |
+| `Bottles.swift` / `BottlesView.swift` / `BottleSettingsForm.swift` | Container: creazione, impostazioni, programmi recenti |
+| `Library.swift` / `LibraryView.swift` / `GameDetailView.swift` / `AddGameWizard.swift` | Libreria dei giochi |
+| `Wine.swift` | `WineRunner` e `WineEnvironment`: avvio dei processi, variabili d'ambiente, log |
+| `Compatibility.swift` / `Diagnostics.swift` | Regole automatiche: installer, anti-cheat, diagnosi dei crash |
+| `Covers.swift` | Copertine locali e SteamGridDB (facoltativo) |
+| `CopyJob.swift` / `SettingsView.swift` | Impostazioni e spostamento della libreria su un altro disco |
+| `GuideView.swift` / `LogView.swift` | Guida e log |
+| `Paths.swift` / `Shell.swift` | Percorsi e utility per lanciare processi |
+
+## Dove stanno i dati
+
+| Cosa | Dove |
+|---|---|
+| Motori (Wine + Frameworks + renderer) | `~/Library/Application Support/RMG/Engines/<nome>/` con `engine.json` |
+| Impostazioni | `~/Library/Application Support/RMG/settings.json` |
+| Setup salvati (per «Reinstalla») | `~/Library/Application Support/RMG/Installers/<id container>/` |
+| Log | `~/Library/Logs/RMG/<container>/<programma>-<data>.log` |
+| Libreria RMG (anche su SSD esterno APFS) | Si sceglie in Impostazioni → Archiviazione. Predefinita: `~/Library/Application Support/RMG/Library/` |
+| Container (nel codice: `Bottle`) | `<Libreria>/Bottles/<nome>/`, con `bottle.json` (impostazioni e `recent`, gli ultimi programmi eseguiti) e `prefix/` |
+
+## Motori
+
+Un motore importato da Sikarugir contiene:
+
+- `wine/`, estratto dall'archivio in `~/Library/Application Support/Sikarugir/Engines`;
+- `Frameworks/`, `renderer/` e `Resources/vulkan/`, copiati dal template di Sikarugir.
+
+I JSON dei driver Vulkan puntano a `../../../Frameworks`, quindi la struttura deve restare identica a quella di Sikarugir. RMG copia il motore e non lo collega: continua a funzionare anche dopo aver disinstallato Sikarugir.
+
+Al primo avvio `EngineStore.importIfNeeded` importa da solo il primo motore che trova.
+
+> D3DMetal ha una licenza Apple restrittiva. Per questo RMG non lo include: lo copia dall'installazione di Sikarugir dell'utente, oppure lo prende dal DMG di Game Porting Toolkit scelto dall'utente.
+
+## Renderer
+
+Il renderer si sceglie solo con variabili d'ambiente (`WINEDLLPATH_PREPEND` e simili, le stesse di Sikarugir), senza modificare il prefix. Vedi `WineEnvironment` in `Wine.swift`.
+
+- **D3DMetal**: `WINEDLLPATH_D3DMETAL` viene impostata solo con questo renderer. D3DMetal non esporta `D3D11CoreCreateDevice`, quindi i launcher basati su Chromium vanno avviati con DXVK.
+- **DXVK**: DirectX 9–11 via MoltenVK. È il renderer usato per gli installer.
+- **DXMT**: DirectX 10–11 su Metal.
+- **WineD3D**: nessun override.
+
+`wineboot` (creazione del container) gira con un ambiente neutro.
+
+## Regole automatiche
+
+Sono uguali per tutti i giochi e stanno in `Compatibility.swift` e `Diagnostics.swift`:
+
+- **Installer**: i file `.msi` e quelli con «setup» o «install» nel nome girano con DXVK, perché molti usano Direct3D 10. Il container non viene modificato. RMG conserva una copia dei setup fino a 2 GB, per «Reinstalla».
+- **Diagnosi**: se un programma si chiude entro 20 secondi, RMG legge il log. Quando l'errore indica chiaramente il renderer sbagliato (Direct3D 10 con D3DMetal, DirectX 12 con DXVK/DXMT), propone di cambiarlo.
+- **Anti-cheat**: riconosciuti dai loro file nella cartella del gioco (BattlEye, Easy Anti-Cheat, Vanguard, Ricochet, EA Javelin…), non dal nome del gioco.
+
+## Guida
+
+Il testo è in `Resources/Guida.md`:
+
+- ogni `## Titolo` è una sezione;
+- le righe che iniziano con `- ` sono elenchi puntati;
+- il markdown in linea (grassetto, `codice`) funziona.
+
+Dopo una modifica basta rifare `./make-app.sh`.
+
+## Aggiornare D3DMetal
+
+In Impostazioni → Avanzate → «Aggiorna da Game Porting Toolkit…» si sceglie il DMG di Apple. RMG:
+
+1. monta il DMG, compreso quello annidato «Evaluation environment…»;
+2. al primo aggiornamento salva la versione attuale in `renderer/d3dmetal-originale`;
+3. copia `redist/lib` in `renderer/d3dmetal`.
+
+«Ripristina» rimette la copia salvata e sposta nel Cestino la versione aggiornata.
+
+## Icona e stile
+
+L'icona nasce da `icon_controller.png` (4096 px, sfondo trasparente). Per rigenerarla:
+
+```bash
+./Tools/make-icon.sh
+```
+
+Lo script compila `Tools/make-icon.swift`, che mette il controller su un riquadro viola a superellisse da 1024 px con riflessi «vetro». Poi crea l'iconset con `sips`, `Resources/AppIcon.icns` con `iconutil` e l'anteprima `docs/icon.png`.
+
+Un'icona Liquid Glass vera (`.icon`) richiede Icon Composer di Xcode.
+
+Il viola è `NSColor.systemPurple`, lo stesso di iOS (#AF52DE in chiaro, #BF5AF2 in scuro). La selezione nella barra laterale la disegna `SidebarRow`, perché la selezione standard delle `List` su macOS usa solo l'accento di sistema.
+
+## Release
+
+La versione sta in `make-app.sh` (`VERSION`). Il DMG firmato e notarizzato per le Release di GitHub arriverà con la 0.1: serve un certificato Developer ID e `notarytool`.

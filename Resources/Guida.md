@@ -1,0 +1,64 @@
+## Come funziona
+RMG fa girare i programmi Windows direttamente sul Mac, senza macchine virtuali. Ci sono due cose da conoscere:
+- **Container**: un piccolo "PC Windows", con il suo disco C:. Dentro installi un launcher e i suoi giochi.
+- **Gioco**: una scheda della libreria che punta all'eseguibile del gioco dentro un container.
+
+## Un container per launcher
+Crea un container per ogni launcher (per esempio una per Steam, una per Epic) e installa lì dentro tutti i giochi di quel launcher. Così il launcher si installa e si aggiorna una volta sola, e i problemi di un container non toccano gli altri.
+- Un gioco senza launcher può stare in un container tutto suo.
+- Prima di fare esperimenti puoi duplicare un container (Container → Duplica).
+
+## Quale grafica scegliere
+La grafica traduce DirectX in Metal. Si sceglie in «Grafica» nelle impostazioni del container, e un gioco può averne uno diverso con «Impostazioni personalizzate».
+- **D3DMetal** (predefinito): DirectX 11 e 12. È il migliore per i giochi recenti.
+- **DXVK**: DirectX 9, 10 e 11 tramite Vulkan. Serve per i giochi vecchi, per gli installer e per molti launcher con l'interfaccia web (usano Direct3D 10, che D3DMetal non ha).
+- **DXMT**: DirectX 10 e 11 direttamente su Metal. Alternativa sperimentale.
+- **WineD3D**: lento ma compatibile, ultima spiaggia.
+
+Una combinazione che funziona spesso: **container su DXVK** (così il launcher parte) e **gioco su D3DMetal** con le impostazioni personalizzate. Il gioco avviato dalla sua scheda usa la sua grafica anche se passa dal launcher.
+
+## Installare un launcher o un gioco
+Usa «Aggiungi gioco» → «Installa da un setup», oppure Container → «Esegui un programma…».
+- Gli installer partono sempre con DXVK, anche se il container è su D3DMetal. Finita l'installazione il container resta com'era.
+- RMG conserva una copia dei setup (fino a 2 GB) per poterli rilanciare con «Reinstalla».
+- La prima finestra di alcuni launcher resta nera per qualche secondo: aspetta prima di chiuderla.
+
+## Giochi che partono da un launcher
+Quando aggiungi il gioco scegli l'eseguibile che si trova nella **cartella del gioco** e che lo avvia (spesso si chiama «Play…» o «Launcher»). Di solito apre il launcher in versione ridotta e poi il gioco.
+- RMG considera il gioco aperto finché gira un programma della sua cartella: il tempo di gioco è giusto anche se il primo eseguibile si chiude subito.
+- Se il gioco non parte da solo, avvia prima il launcher (aggiungilo anche lui alla libreria) e lancia il gioco da lì.
+
+## Il gioco si chiude subito
+Se un gioco si chiude entro pochi secondi, la sua scheda mostra gli errori del log e le cause probabili.
+- Se compare «Usa DXVK» o «Usa D3DMetal», premilo e riprova: RMG ha riconosciuto la grafica giusta dal log.
+- Attiva «Modalità diagnostica» (impostazioni → Avanzate) per avere un log più dettagliato, poi riprova e apri il log.
+- MetalFX è sperimentale: se è acceso e il gioco si chiude subito, spegnilo (impostazioni → Avanzate).
+
+## Il launcher resta bianco o nero
+Per qualche secondo è normale. Se resta così:
+- metti il container su DXVK (molti launcher usano Direct3D 10);
+- molti launcher basati su Chromium accettano argomenti per spegnere l'accelerazione grafica dell'interfaccia (per esempio `-cef-disable-gpu -cef-disable-gpu-compositing`). Aggiungi il launcher alla libreria e scrivili in «Argomenti di avvio».
+
+## Rilanciare un programma
+Nel container, «Avvia …» rilancia l'ultimo programma eseguito. La freccia accanto mostra gli altri recenti e «Scegli un programma…» per aprirne uno nuovo.
+
+## Un launcher non parte più dopo un aggiornamento
+Apri il container e, in «Setup conservati», premi «Reinstalla» sul setup del launcher: si reinstalla sopra la versione rotta senza toccare i giochi. Se il setup non è nell'elenco, rieseguilo una volta con «Esegui un programma…» e RMG lo conserva.
+
+## Anti-cheat
+RMG riconosce gli anti-cheat dai loro file e te lo dice nella scheda del gioco.
+- **A livello kernel** (Vanguard, Ricochet, EA Javelin, FACEIT…): il gioco non può funzionare su Mac.
+- **BattlEye ed Easy Anti-Cheat**: l'online è quasi sempre bloccato. Il single player funziona se l'anti-cheat si può disattivare, di solito nelle impostazioni del launcher o con un argomento di avvio indicato dallo sviluppatore.
+
+## Impostazioni grafiche dentro il gioco
+Se il gioco permette di scegliere fra **DirectX 12** e **Vulkan**, scegli DirectX 12: con D3DMetal va su Metal direttamente, mentre Vulkan passa da MoltenVK ed è più lento.
+- Se il gioco parte già in Vulkan e crasha prima del menu, cambia l'opzione nel suo file delle impostazioni. Di solito sta in Documenti del disco C: (Container → Apri C: → users → il tuo nome → Documents).
+
+## Prestazioni
+- Tieni la Libreria RMG su un disco APFS veloce (interno, Thunderbolt o USB 3.1 da 10 Gb/s).
+- «Advertise AVX» (in Avanzate) serve a molti giochi recenti: lascialo acceso.
+- «Mostra FPS» mostra FPS e uso della GPU: utile per capire se il collo di bottiglia è la grafica.
+- «Modalità Retina» dà più nitidezza ma pesa molto: lasciala spenta per i giochi pesanti.
+
+## Aggiornare D3DMetal
+Quando Apple pubblica un nuovo Game Porting Toolkit, scarica il DMG e scegli Impostazioni → Avanzate → «Aggiorna da Game Porting Toolkit…». RMG salva la versione attuale e con «Ripristina» puoi tornare indietro.
