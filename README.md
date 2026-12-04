@@ -13,6 +13,7 @@
   <img alt="macOS 27+" src="https://img.shields.io/badge/macOS-27%2B-8e44ad">
   <img alt="Apple Silicon" src="https://img.shields.io/badge/Apple%20Silicon-M1%20o%20successivi-8e44ad">
   <img alt="Swift 6" src="https://img.shields.io/badge/Swift-6.2-f05138">
+  <img alt="Licenza MIT" src="https://img.shields.io/badge/licenza-MIT-blue">
   <img alt="Stato" src="https://img.shields.io/badge/stato-in%20sviluppo%20(verso%20la%200.1)-lightgrey">
 </p>
 
@@ -133,3 +134,7 @@ RMG esiste grazie al lavoro di altri progetti:
 - [SteamGridDB](https://www.steamgriddb.com) – copertine e sfondi.
 
 RMG non è affiliata ad Apple, Rockstar Games, Epic Games né ai progetti qui sopra. I giochi vanno acquistati regolarmente: RMG non distribuisce né modifica giochi.
+
+## Licenza
+
+Il codice di RMG è distribuito con [licenza MIT](LICENSE). Wine, D3DMetal, DXVK, MoltenVK e DXMT hanno ciascuno la propria licenza e non fanno parte di questo repository.
