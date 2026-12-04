@@ -209,29 +209,30 @@ struct BottleDetailView: View {
     private func content(_ bottle: Bottle) -> some View {
         let engine = engines.engine(bottle.file.engine)
         return ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
+            VStack(alignment: .leading, spacing: 30) {
                 header(bottle, engine: engine)
                 if engine == nil {
                     Label("I componenti Windows non sono pronti: controlla Impostazioni → Avanzate.",
                           systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(.orange)
                 }
-                actions(bottle, engine: engine)
                 if let note {
                     HStack(alignment: .top, spacing: 10) {
-                        Image(systemName: "info.circle").foregroundStyle(.tint)
+                        Image(systemName: "info.circle").foregroundStyle(Color.rmgPurple)
                         Text(note).font(.callout).frame(maxWidth: .infinity, alignment: .leading)
-                        Button("Ho capito") { self.note = nil }.buttonStyle(.glass).controlSize(.small)
+                        Button("Ho capito") { self.note = nil }.buttonStyle(.soft).controlSize(.small)
                     }
-                    .padding(14)
-                    .glassEffect(in: .rect(cornerRadius: 14))
+                    .rmgCard(padding: 14)
                 }
                 quickExit(bottle)
+                windowsTools(bottle, engine: engine)
                 keptSetups(bottle, engine: engine)
                 sessions(bottle)
                 BottleSettingsForm(bottle: bottle)
+                manage(bottle)
             }
-            .padding(24)
+            .padding(.horizontal, 36)
+            .padding(.vertical, 30)
             .frame(maxWidth: 820, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
@@ -266,78 +267,108 @@ struct BottleDetailView: View {
     }
 
     private func header(_ bottle: Bottle, engine: Engine?) -> some View {
-        HStack(alignment: .center, spacing: 16) {
-            GlyphTile(systemImage: "shippingbox.fill", size: 68)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(bottle.name).font(.largeTitle.weight(.bold))
-                Text("\(bottle.file.windows.title) · \(size.map(Paths.bytes) ?? "…")\(settings.place(of: bottle).map { " · su \($0.title)" } ?? "")")
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-            if runner.isActive(bottle) { StatusBadge(text: "In esecuzione", color: .green) }
-        }
-    }
-
-    private func actions(_ bottle: Bottle, engine: Engine?) -> some View {
-        let columns = [GridItem(.adaptive(minimum: 170), spacing: 10)]
-        return GlassEffectContainer {
-          VStack(alignment: .leading, spacing: 12) {
-            runMenu(bottle, engine: engine)
-            LazyVGrid(columns: columns, alignment: .leading, spacing: 10) {
-                action("Apri C:", "internaldrive") { NSWorkspace.shared.open(bottle.driveC) }
-                Menu {
-                    tool("Prompt dei comandi", "terminal", "cmd", bottle, engine)
-                    tool("Gestione attività", "chart.bar.doc.horizontal", "taskmgr", bottle, engine)
-                    Divider()
-                    tool("Configurazione di Windows", "slider.horizontal.3", "winecfg", bottle, engine)
-                    tool("Editor del registro", "list.bullet.indent", "regedit", bottle, engine)
-                } label: {
-                    Label("Strumenti", systemImage: "wrench.and.screwdriver").frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .menuStyle(.button)
-                .buttonStyle(.glass)
-                .disabled(engine == nil)
-                action("Chiudi tutto", "xmark.octagon") {
-                    guard let engine else { return }
-                    Task { await runner.killAll(bottle, engine: engine) }
-                }
-                .disabled(engine == nil || !runner.isActive(bottle))
-                action("Duplica", "plus.square.on.square") {
-                    busy = true
-                    Task {
-                        do { try await bottles.duplicate(bottle, settings: settings) } catch { errorText = error.localizedDescription }
-                        busy = false
+        let place = settings.place(of: bottle)
+        return VStack(alignment: .leading, spacing: 20) {
+            HStack(alignment: .center, spacing: 18) {
+                GlyphTile(systemImage: "shippingbox.fill", size: 76)
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 10) {
+                        Text(bottle.name).font(.largeTitle.weight(.bold)).lineLimit(1)
+                        if runner.isActive(bottle) { StatusBadge(text: "In esecuzione", color: .green) }
                     }
-                }
-                .disabled(busy || runner.isActive(bottle))
-                let others = settings.containerPlaces.filter { $0.isAvailable && !$0.contains(bottle.folder) }
-                if settings.containerPlaces.count > 1 {
-                    Menu {
-                        ForEach(others) { p in
-                            Button("\(p.title) · \(p.volume.map { Paths.bytes($0.freeBytes) } ?? "?") liberi",
-                                   systemImage: p.volume?.isInternal == false ? "externaldrive" : "laptopcomputer") { moveTo = p }
+                    HStack(spacing: 6) {
+                        InfoPill(icon: "macwindow", text: bottle.file.windows.title)
+                        InfoPill(icon: "chart.pie", text: size.map(Paths.bytes) ?? "calcolo…")
+                        if let place {
+                            InfoPill(icon: place.volume?.isInternal == false ? "externaldrive" : "laptopcomputer", text: place.title)
                         }
-                    } label: {
-                        Label("Sposta su…", systemImage: "arrow.right.doc.on.clipboard").frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .menuStyle(.button)
-                    .buttonStyle(.glass)
-                    .disabled(others.isEmpty || runner.isActive(bottle))
-                    .help(others.isEmpty ? "Collega l'altro disco per spostare qui il container." : "Sposta il container su un altro disco.")
                 }
-                action("Elimina…", "trash") { confirmDelete = true }
-                    .disabled(runner.isActive(bottle))
+                Spacer(minLength: 0)
             }
-          }
+            HStack(spacing: 10) {
+                runMenu(bottle, engine: engine)
+                if runner.isActive(bottle) {
+                    Button("Chiudi tutto", systemImage: "stop.fill", role: .destructive) {
+                        guard let engine else { return }
+                        Task { await runner.killAll(bottle, engine: engine) }
+                    }
+                    .buttonStyle(.soft)
+                    .disabled(engine == nil)
+                }
+            }
+            .controlSize(.large)
         }
-        .controlSize(.large)
     }
 
-    private func action(_ title: String, _ icon: String, _ run: @escaping () -> Void) -> some View {
-        Button(action: run) {
-            Label(title, systemImage: icon).frame(maxWidth: .infinity, alignment: .leading)
+    /// Strumenti di Windows: riquadri tutti uguali.
+    private func windowsTools(_ bottle: Bottle, engine: Engine?) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionLabel(title: "Windows")
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 128), spacing: 10)], spacing: 10) {
+                ActionTile(title: "Disco C:", icon: "internaldrive") { NSWorkspace.shared.open(bottle.driveC) }
+                tool("Prompt dei comandi", "terminal", "cmd", bottle, engine)
+                tool("Gestione attività", "chart.bar.doc.horizontal", "taskmgr", bottle, engine)
+                tool("Configurazione", "slider.horizontal.3", "winecfg", bottle, engine)
+                tool("Registro", "list.bullet.indent", "regedit", bottle, engine)
+            }
         }
-        .buttonStyle(.glass)
+    }
+
+    /// Posizione, copia ed eliminazione del container.
+    private func manage(_ bottle: Bottle) -> some View {
+        let place = settings.place(of: bottle)
+        let others = settings.containerPlaces.filter { $0.isAvailable && !$0.contains(bottle.folder) }
+        let busyHere = busy || runner.isActive(bottle)
+        return VStack(alignment: .leading, spacing: 12) {
+            SectionLabel(title: "Container")
+            VStack(spacing: 10) {
+                CardRow(icon: place?.volume?.isInternal == false ? "externaldrive" : "laptopcomputer",
+                        title: "Posizione",
+                        subtitle: "\(place?.title ?? "—") · \(size.map(Paths.bytes) ?? "calcolo…")") {
+                    HStack(spacing: 8) {
+                        Button("Mostra nel Finder") { NSWorkspace.shared.activateFileViewerSelecting([bottle.folder]) }
+                            .buttonStyle(.soft)
+                        if settings.containerPlaces.count > 1 {
+                            Menu {
+                                ForEach(others) { p in
+                                    Button("\(p.title) · \(p.volume.map { Paths.bytes($0.freeBytes) } ?? "?") liberi",
+                                           systemImage: p.volume?.isInternal == false ? "externaldrive" : "laptopcomputer") { moveTo = p }
+                                }
+                            } label: {
+                                Text("Sposta su…")
+                            }
+                            .menuStyle(.button)
+                            .buttonStyle(.soft)
+                            .fixedSize()
+                            .disabled(others.isEmpty || busyHere)
+                            .help(others.isEmpty ? "Collega l'altro disco per spostare qui il container." : "Sposta il container su un altro disco.")
+                        }
+                    }
+                }
+                Divider()
+                CardRow(icon: "plus.square.on.square", title: "Duplica",
+                        subtitle: "Crea una copia indipendente sullo stesso disco.") {
+                    Button(busy ? "Copio…" : "Duplica") {
+                        busy = true
+                        Task {
+                            do { try await bottles.duplicate(bottle, settings: settings) } catch { errorText = error.localizedDescription }
+                            busy = false
+                        }
+                    }
+                    .buttonStyle(.soft)
+                    .disabled(busyHere)
+                }
+                Divider()
+                CardRow(icon: "trash", title: "Elimina container",
+                        subtitle: "Il container e i programmi installati vanno nel Cestino.", iconColor: .red) {
+                    Button("Elimina…", role: .destructive) { confirmDelete = true }
+                        .buttonStyle(.soft)
+                        .disabled(busyHere)
+                }
+            }
+            .rmgCard(padding: 16)
+        }
     }
 
     /// «Avvia»: rilancia l'ultimo programma; la freccia mostra gli altri recenti e permette di sceglierne uno nuovo.
@@ -371,7 +402,7 @@ struct BottleDetailView: View {
     }
 
     private func tool(_ title: String, _ icon: String, _ name: String, _ bottle: Bottle, _ engine: Engine?) -> some View {
-        action(title, icon) {
+        ActionTile(title: title, icon: icon) {
             guard let engine else { return }
             Task {
                 do { try await runner.runTool(name, in: bottle, engine: engine) } catch { errorText = error.localizedDescription }
@@ -384,33 +415,39 @@ struct BottleDetailView: View {
         let list = runner.sessions.filter { $0.bottleID == bottle.id }
         let oldLogs = recentLogs(bottle).filter { url in !list.contains { $0.log == url } }
         if !list.isEmpty || !oldLogs.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                if !list.isEmpty { Text("Attività").font(.headline) }
-                ForEach(list) { s in
-                    HStack {
-                        Image(systemName: s.ended == nil ? "circle.fill" : "checkmark.circle")
-                            .foregroundStyle(s.ended == nil ? .green : .secondary)
-                            .font(.caption)
-                        Text(s.title).font(.body.weight(.medium))
-                        Text(s.ended == nil ? "in esecuzione dalle \(s.started.formatted(date: .omitted, time: .shortened))"
-                                            : "terminato (codice \(s.exitCode ?? 0))")
-                            .foregroundStyle(.secondary).font(.callout)
-                        Spacer()
-                        Button("Log") { logToShow = LogRef(url: s.log) }.buttonStyle(.glass)
+            VStack(alignment: .leading, spacing: 12) {
+                SectionLabel(title: "Attività")
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(Array(list.enumerated()), id: \.element.id) { i, s in
+                        if i > 0 { Divider() }
+                        CardRow(icon: s.ended == nil ? "play.circle.fill" : "checkmark.circle",
+                                title: s.title,
+                                subtitle: s.ended == nil ? "In esecuzione dalle \(s.started.formatted(date: .omitted, time: .shortened))"
+                                                         : "Terminato (codice \(s.exitCode ?? 0))",
+                                iconColor: s.ended == nil ? .green : .secondary) {
+                            Button("Log") { logToShow = LogRef(url: s.log) }.buttonStyle(.soft).controlSize(.small)
+                        }
                     }
-                }
-                if !oldLogs.isEmpty {
-                    DisclosureGroup("Log precedenti") {
-                        ForEach(oldLogs.prefix(6), id: \.self) { url in
-                            HStack {
-                                Image(systemName: "doc.text").foregroundStyle(.secondary).font(.caption)
-                                Text(url.deletingPathExtension().lastPathComponent).font(.callout)
-                                Spacer()
-                                Button("Log") { logToShow = LogRef(url: url) }.buttonStyle(.glass)
+                    if !oldLogs.isEmpty {
+                        if !list.isEmpty { Divider() }
+                        DisclosureGroup {
+                            VStack(spacing: 6) {
+                                ForEach(oldLogs.prefix(6), id: \.self) { url in
+                                    HStack {
+                                        Image(systemName: "doc.text").foregroundStyle(.secondary).frame(width: 28)
+                                        Text(url.deletingPathExtension().lastPathComponent).font(.callout).lineLimit(1)
+                                        Spacer()
+                                        Button("Apri") { logToShow = LogRef(url: url) }.buttonStyle(.soft).controlSize(.small)
+                                    }
+                                }
                             }
+                            .padding(.top, 8)
+                        } label: {
+                            Text("Log precedenti").foregroundStyle(.secondary)
                         }
                     }
                 }
+                .rmgCard(padding: 16)
             }
         }
     }
@@ -450,19 +487,20 @@ struct BottleDetailView: View {
     @ViewBuilder private func keptSetups(_ bottle: Bottle, engine: Engine?) -> some View {
         let setups = KeptSetups.list(for: bottle)
         if !setups.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Setup conservati").font(.headline)
-                Text("Se un launcher non parte più dopo un aggiornamento, reinstallalo da qui.").font(.caption).foregroundStyle(.secondary)
-                ForEach(setups, id: \.self) { url in
-                    HStack {
-                        Image(systemName: "shippingbox").foregroundStyle(.secondary)
-                        Text(url.lastPathComponent).font(.callout)
-                        Spacer()
-                        Button("Reinstalla", systemImage: "wrench.and.screwdriver") { confirmReinstall = url }
-                            .buttonStyle(.glass)
-                            .disabled(engine == nil)
+            VStack(alignment: .leading, spacing: 12) {
+                SectionLabel(title: "Setup conservati")
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(Array(setups.enumerated()), id: \.element) { i, url in
+                        if i > 0 { Divider() }
+                        CardRow(icon: "shippingbox", title: url.deletingPathExtension().lastPathComponent,
+                                subtitle: "Se il launcher non parte più dopo un aggiornamento, reinstallalo.") {
+                            Button("Reinstalla") { confirmReinstall = url }
+                                .buttonStyle(.soft)
+                                .disabled(engine == nil)
+                        }
                     }
                 }
+                .rmgCard(padding: 16)
             }
         }
     }
@@ -487,7 +525,7 @@ struct BottleDetailView: View {
                             }
                             .buttonStyle(.glassProminent)
                         }
-                        Button("Log") { logToShow = LogRef(url: last.log) }.buttonStyle(.glass)
+                        Button("Log") { logToShow = LogRef(url: last.log) }.buttonStyle(.soft)
                     }
                 }
                 .padding(16)

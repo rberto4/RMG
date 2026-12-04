@@ -31,7 +31,7 @@ Con i soli Command Line Tools la macro `@State` di macOS 27 non è disponibile. 
 |---|---|
 | `RMGApp.swift` | `@main`, barra laterale, `AppNavigation` (sezione visibile, presentazione), menu Aiuto, controllo di Rosetta |
 | `Onboarding.swift` | Presentazione del primo avvio: benvenuto, preparazione del Mac, container, primo container, primi passi |
-| `Theme.swift` | Viola di sistema (`systemPurple`), sfondo con bagliori, `SectionHeader`, `GlyphTile`, `SidebarRow` |
+| `Theme.swift` | Viola indaco, sfondo con bagliori, pulsante `.soft`, schede (`rmgCard`, `CardRow`, `ActionTile`, `InfoPill`), `SectionHeader`, `GlyphTile`, `SidebarRow` |
 | `Engines.swift` / `EnginesView.swift` | Import dei motori da Sikarugir, renderer, aggiornamento di D3DMetal |
 | `Bottles.swift` / `BottlesView.swift` / `BottleSettingsForm.swift` | Container: creazione, impostazioni, programmi recenti |
 | `Library.swift` / `LibraryView.swift` / `GameDetailView.swift` / `AddGameWizard.swift` | Libreria dei giochi |
@@ -130,7 +130,9 @@ Lo script compila `Tools/make-icon.swift`, che mette il controller su un riquadr
 
 Un'icona Liquid Glass vera (`.icon`) richiede Icon Composer di Xcode.
 
-Il viola è `NSColor.systemPurple`, lo stesso di iOS (#AF52DE in chiaro, #BF5AF2 in scuro). La selezione nella barra laterale la disegna `SidebarRow`, perché la selezione standard delle `List` su macOS usa solo l'accento di sistema.
+Il viola è un indaco (`Color.rmgPurple`: #6B54ED in chiaro, #9480FF in scuro), usato con parsimonia: azione principale (`.glassProminent`), selezioni, icone. Tutti gli altri pulsanti usano `.buttonStyle(.soft)` (vetro neutro, rosso solo con `role: .destructive`): il `.tint` dell'app colorerebbe di viola anche i pulsanti `.glass`. La selezione nella barra laterale la disegna `SidebarRow`, perché la selezione standard delle `List` su macOS usa solo l'accento di sistema.
+
+Le pagine di dettaglio (container, gioco) sono fatte di sezioni: `SectionLabel` + una scheda `.rmgCard()` con righe `CardRow` o riquadri `ActionTile`. Le impostazioni (`RunSettingsSections(cards: true)`) non usano `Form`, che aggiungerebbe un rientro diverso dalle altre schede.
 
 ## Release
 

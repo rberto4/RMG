@@ -146,7 +146,7 @@ struct HeroView: View {
                 HStack(spacing: 10) {
                     PlayButton(game: game, large: true)
                     Button("Dettagli", systemImage: "info.circle", action: open)
-                        .buttonStyle(.glass)
+                        .buttonStyle(.soft)
                         .controlSize(.extraLarge)
                 }
                 .padding(.top, 6)
@@ -291,7 +291,7 @@ struct PlayButton: View {
                     guard let bottle, let engine else { return }
                     Task { await runner.killAll(bottle, engine: engine) }
                 }
-                .buttonStyle(.glass)
+                .buttonStyle(.soft)
                 .tint(.red)
             } else {
                 Button(starting ? "Avvio…" : "Gioca", systemImage: "play.fill") {

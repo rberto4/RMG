@@ -50,11 +50,11 @@ struct SettingsView: View {
                     Button("Mostra nel Finder", systemImage: "folder") {
                         NSWorkspace.shared.activateFileViewerSelecting([settings.libraryURL])
                     }
-                    .buttonStyle(.glass)
+                    .buttonStyle(.soft)
                     .disabled(settings.libraryRoot == nil)
                     if !settings.isDefaultLibrary {
                         Button("Usa la cartella predefinita") { apply(Paths.defaultLibrary) }
-                            .buttonStyle(.glass)
+                            .buttonStyle(.soft)
                     }
                 }
             } header: {
@@ -231,10 +231,10 @@ struct OtherPlacesSection: View {
             }
             HStack {
                 Button("Aggiungi un disco…", systemImage: "externaldrive.badge.plus", action: choose)
-                    .buttonStyle(.glass)
+                    .buttonStyle(.soft)
                 if !hasInternal {
                     Button("Usa anche questo Mac", systemImage: "laptopcomputer") { add(Self.onThisMac) }
-                        .buttonStyle(.glass)
+                        .buttonStyle(.soft)
                 }
             }
         } header: {

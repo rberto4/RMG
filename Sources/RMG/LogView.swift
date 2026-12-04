@@ -34,7 +34,7 @@ struct LogView: View {
                 }
                 Button("Chiudi") { dismiss() }.keyboardShortcut(.cancelAction)
             }
-            .buttonStyle(.glass)
+            .buttonStyle(.soft)
             .padding(12)
             TextField("Cerca nel log", text: $query)
                 .textFieldStyle(.roundedBorder)

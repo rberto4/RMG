@@ -3,10 +3,14 @@ import SwiftUI
 
 /// Stile di RMG: accento viola, sfondo scuro con bagliori viola, superfici in Liquid Glass.
 extension Color {
-    /// Il viola di sistema di iOS (systemPurple): #AF52DE in chiaro, #BF5AF2 in scuro.
-    nonisolated static let rmgPurple = Color(nsColor: .systemPurple)
-    nonisolated static let rmgPurpleDeep = Color(red: 0.43, green: 0.17, blue: 0.62)
-    nonisolated static let rmgPurpleLight = Color(red: 0.87, green: 0.63, blue: 0.98)
+    /// Viola indaco (non magenta): #6B54ED in chiaro, #9480FF in scuro. Si usa solo per le azioni principali e le selezioni.
+    nonisolated static let rmgPurple = Color(nsColor: NSColor(name: "rmgPurple") { appearance in
+        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            ? NSColor(srgbRed: 0.58, green: 0.50, blue: 1.00, alpha: 1)
+            : NSColor(srgbRed: 0.42, green: 0.33, blue: 0.93, alpha: 1)
+    })
+    nonisolated static let rmgPurpleDeep = Color(red: 0.25, green: 0.19, blue: 0.62)
+    nonisolated static let rmgPurpleLight = Color(red: 0.72, green: 0.66, blue: 1.00)
 }
 
 extension LinearGradient {
@@ -20,8 +24,8 @@ struct AppBackground: View {
     var body: some View {
         ZStack {
             Color(nsColor: .windowBackgroundColor)
-            RadialGradient(colors: [Color.rmgPurple.opacity(0.22), .clear], center: .topLeading, startRadius: 0, endRadius: 760)
-            RadialGradient(colors: [Color.rmgPurpleDeep.opacity(0.26), .clear], center: .bottomTrailing, startRadius: 0, endRadius: 900)
+            RadialGradient(colors: [Color.rmgPurple.opacity(0.12), .clear], center: .topLeading, startRadius: 0, endRadius: 760)
+            RadialGradient(colors: [Color.rmgPurpleDeep.opacity(0.18), .clear], center: .bottomTrailing, startRadius: 0, endRadius: 900)
         }
         .ignoresSafeArea()
     }
@@ -127,5 +131,145 @@ struct SidebarRow: View {
         .listRowInsets(EdgeInsets(top: 1, leading: 8, bottom: 1, trailing: 8))
         .listRowSeparator(.hidden)
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+// MARK: - Pulsanti e superfici
+
+/// Pulsante secondario neutro in vetro: testo normale, icona colorata solo se il ruolo è distruttivo.
+/// Il viola resta per l'azione principale (`.glassProminent`).
+struct SoftButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        SoftButton(configuration: configuration)
+    }
+
+    private struct SoftButton: View {
+        let configuration: ButtonStyleConfiguration
+        @Environment(\.isEnabled) private var enabled
+        @Environment(\.controlSize) private var size
+        @ViewState private var hover = false
+
+        var body: some View {
+            let destructive = configuration.role == .destructive
+            configuration.label
+                .font(size == .small ? .callout : .body)
+                .lineLimit(1)
+                .foregroundStyle(destructive ? AnyShapeStyle(Color.red) : AnyShapeStyle(.primary))
+                .padding(.horizontal, size == .small ? 10 : 14)
+                .padding(.vertical, size == .small ? 4 : (size == .large ? 8 : 6))
+                .background {
+                    Capsule().fill(Color.primary.opacity(configuration.isPressed ? 0.16 : (hover ? 0.11 : 0.07)))
+                }
+                .overlay { Capsule().strokeBorder(Color.primary.opacity(0.08), lineWidth: 1) }
+                .contentShape(.capsule)
+                .opacity(enabled ? 1 : 0.4)
+                .scaleEffect(configuration.isPressed ? 0.97 : 1)
+                .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
+                .onHover { hover = $0 }
+        }
+    }
+}
+
+extension ButtonStyle where Self == SoftButtonStyle {
+    static var soft: SoftButtonStyle { SoftButtonStyle() }
+}
+
+extension View {
+    /// Superficie di una sezione: vetro con angoli continui.
+    func rmgCard(padding: CGFloat = 18) -> some View {
+        self.padding(padding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .glassEffect(in: .rect(cornerRadius: 20, style: .continuous))
+    }
+}
+
+/// Titolo di una sezione dentro una pagina (più piccolo di `SectionHeader`).
+struct SectionLabel: View {
+    let title: String
+    var detail: String?
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(title).font(.title3.weight(.semibold))
+            if let detail { Text(detail).font(.callout).foregroundStyle(.secondary) }
+            Spacer(minLength: 0)
+        }
+    }
+}
+
+/// Piccola etichetta informativa con icona (sistema, spazio, disco…).
+struct InfoPill: View {
+    let icon: String
+    let text: String
+    var body: some View {
+        Label(text, systemImage: icon)
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .padding(.horizontal, 10).padding(.vertical, 4)
+            .background(Capsule().fill(Color.primary.opacity(0.06)))
+    }
+}
+
+/// Riquadro quadrato con icona e titolo: azioni rapide come «Disco C:» o «Prompt dei comandi».
+struct ActionTile: View {
+    let title: String
+    let icon: String
+    let action: () -> Void
+    @Environment(\.isEnabled) private var enabled
+    @ViewState private var hover = false
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 8) {
+                Image(systemName: icon)
+                    .font(.system(size: 20, weight: .medium))
+                    .foregroundStyle(Color.rmgPurple)
+                    .frame(height: 24)
+                Text(title)
+                    .font(.callout)
+                    .foregroundStyle(.primary)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity, minHeight: 84)
+            .padding(.horizontal, 6)
+            .background {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(Color.primary.opacity(hover ? 0.10 : 0.05))
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.07), lineWidth: 1)
+            }
+            .contentShape(.rect(cornerRadius: 14))
+            .opacity(enabled ? 1 : 0.4)
+        }
+        .buttonStyle(.plain)
+        .onHover { hover = $0 }
+    }
+}
+
+/// Riga di una scheda: icona, titolo, descrizione e un controllo a destra.
+struct CardRow<Trailing: View>: View {
+    let icon: String
+    let title: String
+    var subtitle: String?
+    var iconColor: Color = .secondary
+    @ViewBuilder var trailing: Trailing
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: icon)
+                .font(.system(size: 16, weight: .medium))
+                .foregroundStyle(iconColor)
+                .frame(width: 28)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                if let subtitle { Text(subtitle).font(.caption).foregroundStyle(.secondary) }
+            }
+            Spacer(minLength: 12)
+            trailing
+        }
+        .padding(.vertical, 4)
     }
 }

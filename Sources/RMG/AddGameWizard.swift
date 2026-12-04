@@ -168,9 +168,9 @@ struct AddGameWizard: View {
                 case .idle: EmptyView()
                 }
                 if job.isRunning {
-                    Button("Annulla", role: .cancel) { job.cancel() }.buttonStyle(.glass)
+                    Button("Annulla", role: .cancel) { job.cancel() }.buttonStyle(.soft)
                 } else if case .failed = job.state {
-                    Button("Riprova") { copyJob = nil }.buttonStyle(.glass)
+                    Button("Riprova") { copyJob = nil }.buttonStyle(.soft)
                 }
             }
             .padding(16).glassEffect(in: .rect(cornerRadius: 14))
@@ -180,7 +180,7 @@ struct AddGameWizard: View {
                 .font(.callout).foregroundStyle(.secondary)
             HStack {
                 Button(folder == nil ? "Scegli cartella…" : "Cambia cartella…", systemImage: "folder") { pickFolder() }
-                    .buttonStyle(.glass)
+                    .buttonStyle(.soft)
                 if let folder { Text(folder.path).font(.caption).lineLimit(1).truncationMode(.middle) }
             }
             if let folder, let bottle {
@@ -204,8 +204,13 @@ struct AddGameWizard: View {
 
     private func exePicker(start: URL?) -> some View {
         HStack {
-            Button("Scegli l'eseguibile…", systemImage: "app.badge") { pickExe(start: start) }
-                .buttonStyle(exe == nil ? AnyPrimitiveButtonStyle(.glassProminent) : AnyPrimitiveButtonStyle(.glass))
+            if exe == nil {
+                Button("Scegli l'eseguibile…", systemImage: "app.badge") { pickExe(start: start) }
+                    .buttonStyle(.glassProminent)
+            } else {
+                Button("Scegli l'eseguibile…", systemImage: "app.badge") { pickExe(start: start) }
+                    .buttonStyle(.soft)
+            }
             if let exe { Label("C:\\" + exe.replacing("/", with: "\\"), systemImage: "checkmark.circle.fill").font(.caption).foregroundStyle(.green).lineLimit(2) }
         }
     }
@@ -232,10 +237,10 @@ struct AddGameWizard: View {
                     return true
                 }
                 Text("Trascina qui un'immagine").font(.caption).foregroundStyle(.secondary)
-                Button("Scegli immagine…") { pickCover() }.buttonStyle(.glass).controlSize(.small)
+                Button("Scegli immagine…") { pickCover() }.buttonStyle(.soft).controlSize(.small)
                 if !settings.steamGridDBKey.isEmpty {
                     Button(fetching ? "Cerco…" : "Cerca su SteamGridDB") { fetchCover() }
-                        .buttonStyle(.glass).controlSize(.small).disabled(fetching || name.isEmpty)
+                        .buttonStyle(.soft).controlSize(.small).disabled(fetching || name.isEmpty)
                 }
             }
             VStack(alignment: .leading, spacing: 10) {
@@ -447,8 +452,3 @@ struct AddGameWizard: View {
 }
 
 /// Permette di scegliere lo stile del pulsante a runtime.
-struct AnyPrimitiveButtonStyle: PrimitiveButtonStyle {
-    private let make: (Configuration) -> AnyView
-    init<S: PrimitiveButtonStyle>(_ style: S) { make = { AnyView(style.makeBody(configuration: $0)) } }
-    func makeBody(configuration: Configuration) -> some View { make(configuration) }
-}

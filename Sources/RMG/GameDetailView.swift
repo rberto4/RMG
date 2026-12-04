@@ -89,7 +89,7 @@ struct GameDetailView: View {
                                 .menuIndicator(.hidden)
                                 .help("Altre azioni")
                             }
-                            .buttonStyle(.glass)
+                            .buttonStyle(.soft)
                             .controlSize(.large)
                         }
                     }
@@ -123,14 +123,13 @@ struct GameDetailView: View {
                     GridRow { Text("Grafica").foregroundStyle(.secondary); Text((game.settings ?? bottle?.file.settings)?.renderer.title ?? "—") }
                 }
                 .font(.callout)
-                .padding(20)
-                .glassEffect(in: .rect(cornerRadius: 18))
+                .rmgCard(padding: 18)
 
                 gameSettings(game, bottle: bottle, engine: engine)
                     .disabled(session != nil)
 
                 Button("Rimuovi dalla libreria…", systemImage: "trash", role: .destructive) { confirmRemove = true }
-                    .buttonStyle(.glass)
+                    .buttonStyle(.soft)
             }
                 .padding(.horizontal, 36)
                 .padding(.vertical, 28)
@@ -178,7 +177,7 @@ struct GameDetailView: View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: icon).foregroundStyle(color)
             Text(text).font(.callout).frame(maxWidth: .infinity, alignment: .leading)
-            if let dismiss { Button("Ho capito", action: dismiss).buttonStyle(.glass).controlSize(.small) }
+            if let dismiss { Button("Ho capito", action: dismiss).buttonStyle(.soft).controlSize(.small) }
         }
         .padding(14)
         .glassEffect(in: .rect(cornerRadius: 14))
@@ -215,7 +214,7 @@ struct GameDetailView: View {
                         }
                         .buttonStyle(.glassProminent)
                     }
-                    Button("Apri il log completo") { logToShow = LogRef(url: last.log) }.buttonStyle(.glass)
+                    Button("Apri il log completo") { logToShow = LogRef(url: last.log) }.buttonStyle(.soft)
                 }
             }
             .padding(16)
@@ -225,35 +224,57 @@ struct GameDetailView: View {
 
     private func gameSettings(_ game: Game, bottle: Bottle?, engine: Engine?) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Impostazioni del gioco").font(.headline)
-            Form {
-                Section {
+            SectionLabel(title: "Impostazioni del gioco")
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 12) {
+                    Text("Nome")
+                    Spacer(minLength: 12)
                     TextField("Nome", text: field(game, \.name))
-                    TextField("Argomenti di avvio", text: field(game, \.arguments), prompt: Text("es. -windowed"))
-                        .font(.body.monospaced())
+                        .textFieldStyle(.plain)
+                        .multilineTextAlignment(.trailing)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: 360)
                 }
-                Section {
-                    Toggle(isOn: Binding(
+                Divider()
+                HStack(spacing: 12) {
+                    Text("Argomenti di avvio")
+                    Spacer(minLength: 12)
+                    TextField("Argomenti di avvio", text: field(game, \.arguments), prompt: Text("es. -windowed"))
+                        .textFieldStyle(.plain)
+                        .multilineTextAlignment(.trailing)
+                        .font(.body.monospaced())
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: 360)
+                }
+                Divider()
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Impostazioni personalizzate")
+                        Text("Sovrascrivono quelle del container «\(game.bottleName)» solo per questo gioco.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 12)
+                    Toggle("Impostazioni personalizzate", isOn: Binding(
                         get: { game.settings != nil },
                         set: { on in
                             var g = game
                             g.settings = on ? (bottle?.file.settings ?? RunSettings()) : nil
                             library.update(g, settings: settings)
-                        })) {
-                        Text("Impostazioni personalizzate")
-                        Text("Sovrascrivono quelle del container «\(game.bottleName)» solo per questo gioco.")
-                    }
-                }
-                if let custom = game.settings {
-                    RunSettingsSections(value: Binding(
-                        get: { custom },
-                        set: { var g = game; g.settings = $0; library.update(g, settings: settings) }),
-                        renderers: engine?.info.renderers ?? Renderer.allCases)
+                        }))
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
                 }
             }
-            .formStyle(.grouped)
-            .scrollContentBackground(.hidden)
-            .scrollDisabled(true)
+            .rmgCard(padding: 16)
+            if let custom = game.settings {
+                RunSettingsSections(
+                    value: Binding(
+                        get: { custom },
+                        set: { var g = game; g.settings = $0; library.update(g, settings: settings) }),
+                    renderers: engine?.info.renderers ?? Renderer.allCases,
+                    cards: true)
+            }
         }
     }
 

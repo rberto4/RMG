@@ -71,7 +71,7 @@ struct OnboardingView: View {
         HStack {
             if page != .welcome {
                 Button("Indietro") { go(-1) }
-                    .buttonStyle(.glass)
+                    .buttonStyle(.soft)
                     .controlSize(.large)
                     .disabled(bottles.creatingName != nil)
             }
@@ -91,7 +91,7 @@ struct OnboardingView: View {
             // Il pulsante "Crea" sta nella pagina; qui si va avanti (anche senza crearlo).
             if created == nil {
                 Button("Più tardi") { go(1) }
-                    .buttonStyle(.glass).controlSize(.large)
+                    .buttonStyle(.soft).controlSize(.large)
                     .disabled(bottles.creatingName != nil)
             } else {
                 Button("Continua") { go(1) }
@@ -225,13 +225,13 @@ private struct PrepareMacPage: View {
                         Done()
                     } else {
                         Button("Riprova") { engines.reload(); engines.importIfNeeded(settings: settings) }
-                            .buttonStyle(.glass)
+                            .buttonStyle(.soft)
                     }
                 }
                 Divider().padding(.leading, 58)
                 CheckRow(icon: "externaldrive.fill", title: "Dove salvo i giochi", text: libraryText) {
                     if canChangeLibrary {
-                        Button("Cambia…", action: chooseLibrary).buttonStyle(.glass)
+                        Button("Cambia…", action: chooseLibrary).buttonStyle(.soft)
                     } else {
                         Done()
                     }
@@ -467,7 +467,7 @@ private struct CreateContainerPage: View {
             FlowLayout(spacing: 8) {
                 ForEach(Self.suggestions, id: \.self) { s in
                     Button(s) { name = s }
-                        .buttonStyle(.glass)
+                        .buttonStyle(.soft)
                         .controlSize(.small)
                 }
             }
@@ -493,7 +493,7 @@ private struct CreateContainerPage: View {
             HStack {
                 Text("Creo «\(creating)»").font(.headline)
                 Spacer()
-                Button("Annulla", role: .cancel) { bottles.cancelCreate() }.buttonStyle(.glass)
+                Button("Annulla", role: .cancel) { bottles.cancelCreate() }.buttonStyle(.soft)
             }
             ProgressView().progressViewStyle(.linear)
             Text(bottles.createStep).font(.callout).foregroundStyle(.secondary)
