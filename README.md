@@ -26,6 +26,41 @@ Funziona con i giochi installati dai launcher più diffusi (Epic Games Store, Ro
 > [!NOTE]
 > RMG è in sviluppo. La prima versione installabile (**0.1**) arriverà nelle [Release](../../releases) come DMG pronta da installare. Nel frattempo si può compilare dai sorgenti (vedi sotto).
 
+## Schermate
+
+<p align="center">
+  <img src="docs/screenshots/libreria.png" width="860" alt="La libreria: gioco in primo piano e griglia di copertine">
+</p>
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/container.png" alt="I container e la configurazione guidata dei launcher"></td>
+    <td width="50%"><img src="docs/screenshots/nuovo-container.png" alt="Nuovo container: scelta del tipo"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>I container e la configurazione guidata</sub></td>
+    <td align="center"><sub>Nuovo container: si sceglie il launcher e RMG pensa al resto</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/container-dettaglio.png" alt="Dettaglio di un container"></td>
+    <td width="50%"><img src="docs/screenshots/onboarding-launcher.png" alt="Primo avvio: scelta del launcher"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Il dettaglio di un container: «Avvia» apre il launcher</sub></td>
+    <td align="center"><sub>Primo avvio: quale launcher usi?</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/benvenuto.png" alt="Primo avvio: benvenuto"></td>
+    <td width="50%"><img src="docs/screenshots/onboarding-container.png" alt="Primo avvio: cos'è un container"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Benvenuto</sub></td>
+    <td align="center"><sub>Cos'è un container</sub></td>
+  </tr>
+</table>
+
+<sub>Nomi, loghi e copertine appartengono ai rispettivi proprietari. RMG non li include: le icone dei launcher vengono lette dai programmi installati e le copertine arrivano da SteamGridDB.</sub>
+
 ## Cosa fa
 
 - **Libreria in stile Apple Games**: grande immagine del gioco in primo piano, riga «Continua a giocare» e griglia di copertine. Copertine e sfondi arrivano da SteamGridDB, con una API key gratuita facoltativa.
