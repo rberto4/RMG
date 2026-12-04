@@ -60,6 +60,8 @@ enum SidebarItem: Hashable {
 final class AppNavigation {
     var selection: SidebarItem? = .library
     var showOnboarding = false
+    /// Barra laterale nascosta: al suo posto c'è la barra mobile in alto.
+    var showsTabs = false
 }
 
 struct RootView: View {
@@ -108,16 +110,9 @@ struct RootView: View {
                 case .settings: SettingsView()
                 }
             }
-            .toolbar {
-                if showsTabs {
-                    ToolbarItem(placement: .principal) {
-                        FloatingTabBar(selection: $nav.selection)
-                            .transition(.scale(scale: 0.85).combined(with: .opacity))
-                    }
-                    .sharedBackgroundVisibility(.hidden)
-                }
-            }
+            .floatingTabBar()
         }
+        .onChange(of: columns, initial: true) { nav.showsTabs = showsTabs }
         // Barra del titolo trasparente e senza titolo: la sezione si vede dalla barra laterale o dalla barra mobile.
         .toolbar(removing: .title)
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)

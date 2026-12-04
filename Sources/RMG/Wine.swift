@@ -229,6 +229,7 @@ final class WineRunner {
         try p.run()
         processes[sid] = box
         sessions.insert(session, at: 0)
+        trimHistory()
         startedHere.insert(bottle.id)
         watchedPrefixes[bottle.id] = bottle.prefix
         return session
@@ -256,7 +257,10 @@ final class WineRunner {
     func runFile(_ file: URL, in bottle: Bottle, engine: Engine, arguments: [String] = [],
                  forceInstaller: Bool = false) async throws -> RunPlan {
         let plan = Compatibility.plan(for: file, base: bottle.file.settings, forceInstaller: forceInstaller)
-        if plan.isInstaller { KeptSetups.keep(file, for: bottle) }
+        if plan.isInstaller {
+            let folder = KeptSetups.dir(for: bottle)
+            Task { await KeptSetups.keep(file, in: folder) }
+        }
         let args: [String]
         switch file.pathExtension.lowercased() {
         case "msi": args = ["msiexec", "/i", file.path] + arguments
@@ -321,6 +325,16 @@ final class WineRunner {
         guard !startedHere.contains(bottle.id), WineEnvironment.serverPID(prefix: bottle.prefix) != nil else { return false }
         await killAll(bottle, engine: engine)
         return true
+    }
+
+    /// Le sessioni finite servono solo per «Attività» e la diagnosi: ne tengo al massimo 40 (più quelle in corso).
+    private func trimHistory() {
+        var kept = 0
+        sessions.removeAll { s in
+            guard s.ended != nil else { return false }
+            kept += 1
+            return kept > 40
+        }
     }
 
     private func finished(_ id: UUID, code: Int32) {

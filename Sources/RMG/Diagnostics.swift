@@ -1,5 +1,23 @@
 import Foundation
 
+/// Lettura dei log di Wine, che con la modalità diagnostica arrivano a centinaia di MB: si legge solo la coda.
+nonisolated enum LogFile {
+    /// Ultimi `maxBytes` del file e se è stato tagliato.
+    static func tail(_ url: URL, maxBytes: Int) -> (text: String, truncated: Bool) {
+        guard let h = try? FileHandle(forReadingFrom: url) else { return ("", false) }
+        defer { try? h.close() }
+        let end = (try? h.seekToEnd()) ?? 0
+        let start = end > UInt64(maxBytes) ? end - UInt64(maxBytes) : 0
+        try? h.seek(toOffset: start)
+        let data = (try? h.readToEnd()) ?? Data()
+        return (String(decoding: data, as: UTF8.self), start > 0)
+    }
+
+    static func size(_ url: URL) -> Int {
+        (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+    }
+}
+
 /// Diagnostica rapida quando un gioco si chiude entro pochi secondi.
 nonisolated struct Diagnosis: Sendable {
     var errorLines: [String]
@@ -9,8 +27,21 @@ nonisolated struct Diagnosis: Sendable {
 
     static let quickExit: TimeInterval = 20
 
+    /// La diagnosi la chiedono le viste a ogni aggiornamento: la calcolo una volta per log (e dimensione) e impostazioni.
+    @MainActor private static var cache: [String: Diagnosis] = [:]
+
+    @MainActor
+    static func cached(log: URL, settings: RunSettings, hadOrphan: Bool) -> Diagnosis {
+        let key = "\(log.path)|\(LogFile.size(log))|\(settings.renderer.rawValue)|\(settings.metalFX)|\(settings.diagnostic)|\(hadOrphan)"
+        if let d = cache[key] { return d }
+        let d = analyze(log: log, settings: settings, hadOrphan: hadOrphan)
+        if cache.count > 50 { cache.removeAll() }
+        cache[key] = d
+        return d
+    }
+
     static func analyze(log: URL, settings: RunSettings, hadOrphan: Bool) -> Diagnosis {
-        let text = (try? String(contentsOf: log, encoding: .utf8)) ?? ""
+        let text = LogFile.tail(log, maxBytes: 4_000_000).text
         let lines = text.split(separator: "\n").map(String.init)
         let errors = lines.filter { $0.contains("err:") || $0.contains("err:  ") }.suffix(12)
         let lower = text.lowercased()

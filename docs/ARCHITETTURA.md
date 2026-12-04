@@ -134,7 +134,24 @@ Il viola è un indaco (`Color.rmgPurple`: #6B54ED in chiaro, #9480FF in scuro), 
 
 Navigazione: barra laterale con la finestra larga (≥ 1200 pt), `FloatingTabBar` (capsula in vetro nella barra degli strumenti, come Apple Games) a tutto schermo o sotto i 1080 pt. Il cambio è animato e avviene solo quando si supera una soglia, così il pulsante della barra laterale funziona anche a mano: barra laterale nascosta = barra mobile. La barra degli strumenti è trasparente e senza titolo (`toolbar(removing: .title)`); per questo i pulsanti delle pagine hanno davanti un `ToolbarSpacer(.flexible)`, altrimenti finirebbero a sinistra.
 
+La barra mobile si aggiunge con `.floatingTabBar()`, che legge `AppNavigation.showsTabs`. Va messa anche sulle pagine aperte dentro un `NavigationStack` (gioco, container): gli elementi `.principal` della pagina radice lì non si vedono.
+
 Le pagine di dettaglio (container, gioco) sono fatte di sezioni: `SectionLabel` + una scheda `.rmgCard()` con righe `CardRow` o riquadri `ActionTile`. Le impostazioni (`RunSettingsSections(cards: true)`) non usano `Form`, che aggiungerebbe un rientro diverso dalle altre schede.
+
+## Sicurezza e prestazioni
+
+Sicurezza:
+- `settings.json` ha permessi 0600, perché contiene la API key di SteamGridDB. Non uso il Portachiavi: con la firma ad-hoc chiederebbe il permesso a ogni nuova compilazione.
+- SteamGridDB usa una sessione `ephemeral` con tempi massimi. Il nome del gioco va nell'indirizzo come segmento codificato, così un «/» o un «?» non cambiano la chiamata. Le immagini si scaricano solo via HTTPS (la API key non ci viene mai inviata), fino a 25 MB e solo se sono immagini vere.
+- I nomi di copertine e sfondi letti da `library.json` passano da `Paths.isPlainFileName`, quindi niente `../`. Le immagini trascinate vengono controllate per estensione e dimensione.
+
+Prestazioni:
+- I log si leggono solo in coda (`LogFile.tail`, ultimi 4 MB). `Diagnosis.cached` ricorda il risultato per percorso, dimensione e impostazioni, così il corpo delle viste non rilegge il file.
+- `ArtCache` tiene le immagini in un `NSCache` con limite di costo (circa 200 MB di pixel), che si svuota da solo quando la memoria serve al gioco. Il colore d'accento è calcolato una volta per immagine con un `CIContext` condiviso.
+- I posti dei container (`AppSettings.containerPlaces`) sono ricalcolati solo con `refresh()` e quando si aggiunge o toglie un posto, non a ogni disegno.
+- Copie (`CopyJob`): l'avanzamento si misura dallo spazio libero del disco di destinazione, una volta al secondo, invece di lanciare `du`. La barra è `CopyProgressView`, condivisa da tutte le copie.
+- Le copie dei setup (`KeptSetups.keep`) girano fuori dal thread principale. Log e setup della pagina del container si caricano in `.task`, non nel corpo della vista.
+- La cronologia delle sessioni tiene le ultime 40 concluse.
 
 ## Release
 

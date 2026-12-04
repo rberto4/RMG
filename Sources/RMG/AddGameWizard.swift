@@ -156,17 +156,7 @@ struct AddGameWizard: View {
         if let job = copyJob {
             VStack(alignment: .leading, spacing: 8) {
                 Text(job.move ? "Sposto «\(job.source.lastPathComponent)»…" : "Copio «\(job.source.lastPathComponent)»…").font(.headline)
-                switch job.state {
-                case .measuring: ProgressView { Text("Calcolo la dimensione…") }
-                case .copying:
-                    ProgressView(value: job.progress) {
-                        Text("\(Paths.bytes(job.copiedBytes)) di \(Paths.bytes(job.totalBytes))")
-                    } currentValueLabel: { Text(job.remainingText ?? "") }
-                case .verifying: ProgressView { Text("Verifico la copia…") }
-                case .done: Label("Fatto: la cartella è nel C: del container.", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-                case .failed(let msg): Label(msg, systemImage: "xmark.octagon.fill").foregroundStyle(.red)
-                case .idle: EmptyView()
-                }
+                CopyProgressView(job: job, doneText: "Fatto: la cartella è nel C: del container.")
                 if job.isRunning {
                     Button("Annulla", role: .cancel) { job.cancel() }.buttonStyle(.soft)
                 } else if case .failed = job.state {

@@ -104,8 +104,9 @@ nonisolated enum KeptSetups {
     }
 
     /// Copia il setup (sostituisce una copia precedente con lo stesso nome, fatta da RMG).
-    static func keep(_ url: URL, for bottle: Bottle) {
-        let folder = dir(for: bottle)
+    /// Fuori dal main thread: un setup può pesare fino a 2 GB e l'interfaccia non deve bloccarsi.
+    @concurrent
+    static func keep(_ url: URL, in folder: URL) async {
         guard url.deletingLastPathComponent().standardizedFileURL != folder.standardizedFileURL,
               let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, Int64(size) < maxSize else { return }
         Paths.ensure(folder)

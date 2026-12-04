@@ -1,7 +1,8 @@
 import Foundation
+import SwiftUI
 
 /// Copia (o sposta) una cartella grande con avanzamento, stima del tempo, annullamento e verifica finale.
-/// Usata per importare la cartella di un gioco e per spostare la Libreria RMG.
+/// Usata per importare la cartella di un gioco e per spostare la Libreria RMG o un container.
 @Observable
 final class CopyJob {
     enum State: Equatable {
@@ -97,10 +98,15 @@ final class CopyJob {
 
         state = .copying
         started = .now
+        // Avanzamento dallo spazio libero del disco di destinazione: una sola lettura, invece di `du` su tutta
+        // la copia ogni due secondi (su 100 GB di file è lavoro di disco che rallenta la copia stessa).
+        // Se nel frattempo altro scrive sullo stesso disco l'avanzamento è approssimato, ma la verifica finale no.
+        let volume = destination.deletingLastPathComponent()
+        let baseline = Self.availableBytes(volume)
         let poller = Task {
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(2))
-                copiedBytes = await Shell.diskUsage(destination)
+                try? await Task.sleep(for: .seconds(1))
+                copiedBytes = min(totalBytes, max(0, baseline - Self.availableBytes(volume)))
             }
         }
         defer { poller.cancel() }
@@ -135,6 +141,11 @@ final class CopyJob {
         return true
     }
 
+    /// Spazio disponibile sul volume (senza la parte "eliminabile" di APFS, che cambierebbe da sola).
+    nonisolated static func availableBytes(_ url: URL) -> Int64 {
+        Int64((try? url.resourceValues(forKeys: [.volumeAvailableCapacityKey]).volumeAvailableCapacity) ?? 0)
+    }
+
     /// Numero di file e byte totali (dimensione logica), per confrontare origine e copia.
     @concurrent
     static func measure(_ url: URL) async -> (files: Int, bytes: Int64) {
@@ -154,5 +165,25 @@ final class CopyJob {
             bytes += Int64(v.fileSize ?? 0)
         }
         return (files, bytes)
+    }
+}
+
+/// Stato di una copia: misura, avanzamento con tempo stimato, verifica, esito. Usata da tutte le finestre di copia.
+struct CopyProgressView: View {
+    let job: CopyJob
+    let doneText: String
+
+    var body: some View {
+        switch job.state {
+        case .measuring: ProgressView { Text("Calcolo la dimensione…") }
+        case .copying:
+            ProgressView(value: job.progress) {
+                Text("\(Paths.bytes(job.copiedBytes)) di \(Paths.bytes(job.totalBytes))")
+            } currentValueLabel: { Text(job.remainingText ?? "") }
+        case .verifying: ProgressView { Text("Verifico la copia file per file…") }
+        case .done: Label(doneText, systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+        case .failed(let msg): Label(msg, systemImage: "xmark.octagon.fill").foregroundStyle(.red)
+        case .idle: EmptyView()
+        }
     }
 }

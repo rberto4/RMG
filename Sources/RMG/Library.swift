@@ -116,7 +116,7 @@ final class LibraryStore {
     enum ArtKind: String { case cover, hero }
 
     func artURL(_ game: Game, _ kind: ArtKind, settings: AppSettings) -> URL? {
-        guard let name = kind == .cover ? game.cover : game.hero else { return nil }
+        guard let name = kind == .cover ? game.cover : game.hero, Paths.isPlainFileName(name) else { return nil }
         if let dir = settings.coversDir, Paths.exists(dir.appending(path: name)) { return dir.appending(path: name) }
         let cached = Self.coverCache.appending(path: name)
         return Paths.exists(cached) ? cached : nil
@@ -132,7 +132,9 @@ final class LibraryStore {
         Paths.ensure(Self.coverCache)
         try? data.write(to: dir.appending(path: name))
         try? data.write(to: Self.coverCache.appending(path: name))
-        if let old { // vecchia immagine gestita da RMG, non un file dell'utente
+        // Vecchia immagine gestita da RMG, non un file dell'utente. Il nome viene da library.json:
+        // se non è un semplice nome di file (es. "../…") non lo tocco.
+        if let old, Paths.isPlainFileName(old) {
             try? FileManager.default.removeItem(at: dir.appending(path: old))
             try? FileManager.default.removeItem(at: Self.coverCache.appending(path: old))
         }
@@ -140,9 +142,12 @@ final class LibraryStore {
         update(g, settings: settings)
     }
 
+    private static let imageExtensions: Set<String> = ["png", "jpg", "jpeg", "webp", "heic", "gif", "tiff", "bmp"]
+
     func setArt(fromFile url: URL, kind: ArtKind, for id: UUID, settings: AppSettings) {
-        guard let data = try? Data(contentsOf: url), NSImage(data: data) != nil else { return }
-        let ext = url.pathExtension.isEmpty ? "png" : url.pathExtension.lowercased()
+        let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        guard size <= SteamGridDB.maxImageBytes, let data = try? Data(contentsOf: url), NSImage(data: data) != nil else { return }
+        let ext = Self.imageExtensions.contains(url.pathExtension.lowercased()) ? url.pathExtension.lowercased() : "png"
         setArt(data, ext: ext, kind: kind, for: id, settings: settings)
     }
 }

@@ -21,6 +21,11 @@ nonisolated enum Paths {
         FileManager.default.fileExists(atPath: url.path)
     }
 
+    /// Un semplice nome di file (niente cartelle, "..", o percorsi): per i nomi letti da JSON modificabili a mano.
+    static func isPlainFileName(_ s: String) -> Bool {
+        !s.isEmpty && s != "." && s != ".." && !s.contains("/") && !s.contains("\\") && !s.contains("\0")
+    }
+
     /// Nome di file sicuro (niente "/" o ":").
     static func safeName(_ s: String) -> String {
         let cleaned = s.replacing(/[\/:\\]/, with: "-").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -125,6 +130,12 @@ nonisolated struct StorageLocation: Codable, Hashable, Sendable {
     var volumeUUID: String?
     var pathInVolume: String?
 
+    init(path: String, volumeUUID: String?, pathInVolume: String?) {
+        self.path = path
+        self.volumeUUID = volumeUUID
+        self.pathInVolume = pathInVolume
+    }
+
     init(_ url: URL) {
         path = url.standardizedFileURL.path
         if let vol = VolumeInfo.of(url) {
@@ -179,11 +190,16 @@ final class AppSettings {
     private(set) var file: SettingsFile
     /// Cartella della Libreria RMG, oppure nil se il disco non è collegato.
     private(set) var libraryRoot: URL?
+    /// Tutti i posti dei container: prima la Libreria RMG, poi i dischi aggiunti.
+    /// Ricalcolati solo da `refresh()` (montaggio/smontaggio dischi) e quando cambiano: le viste li leggono spesso.
+    private(set) var containerPlaces: [ContainerPlace] = []
 
     init() {
         if let data = try? Data(contentsOf: Paths.settingsFile),
            let f = try? JSONDecoder().decode(SettingsFile.self, from: data) {
             file = f
+            // Versioni precedenti lo scrivevano leggibile da tutti (contiene la API key di SteamGridDB).
+            try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: Paths.settingsFile.path)
         } else {
             file = .standard
         }
@@ -205,8 +221,7 @@ final class AppSettings {
         set { file.steamGridDBKey = newValue.trimmingCharacters(in: .whitespacesAndNewlines); save() }
     }
 
-    /// Tutti i posti dei container: prima la Libreria RMG, poi i dischi aggiunti.
-    var containerPlaces: [ContainerPlace] {
+    private func refreshPlaces() {
         var places = [ContainerPlace(id: "main", isMain: true, storedPath: libraryURL.standardizedFileURL.path,
                                      bottlesDir: bottlesDir, volume: libraryRoot.flatMap(VolumeInfo.of))]
         for loc in file.extraLocations ?? [] {
@@ -215,7 +230,7 @@ final class AppSettings {
                                          bottlesDir: root?.appending(path: "Bottles", directoryHint: .isDirectory),
                                          volume: root.flatMap(VolumeInfo.of)))
         }
-        return places
+        containerPlaces = places
     }
 
     func place(of bottle: Bottle) -> ContainerPlace? {
@@ -231,6 +246,7 @@ final class AppSettings {
         Paths.ensure(url.appending(path: "Bottles"))
         file.extraLocations = (file.extraLocations ?? []) + [StorageLocation(url)]
         save()
+        refreshPlaces()
         return nil
     }
 
@@ -238,6 +254,7 @@ final class AppSettings {
     func removeContainerLocation(_ id: String) {
         file.extraLocations = (file.extraLocations ?? []).filter { $0.path != id }
         save()
+        refreshPlaces()
     }
 
     var onboardingDone: Bool {
@@ -252,41 +269,36 @@ final class AppSettings {
 
     /// Ricalcola dove si trova la libreria (da chiamare quando si monta/smonta un disco).
     func refresh() {
-        let url = libraryURL
-        if isDefaultLibrary { Paths.ensure(url) }
-        if Paths.exists(url) {
-            libraryRoot = url
-        } else if let uuid = file.libraryVolumeUUID, let rel = file.libraryPathInVolume,
-                  let mount = VolumeInfo.mounted(uuid: uuid) {
-            let moved = mount.appending(path: rel, directoryHint: .isDirectory)
-            libraryRoot = Paths.exists(moved) ? moved : nil
-        } else {
-            libraryRoot = nil
-        }
+        if isDefaultLibrary { Paths.ensure(libraryURL) }
+        libraryRoot = StorageLocation(path: file.libraryPath, volumeUUID: file.libraryVolumeUUID,
+                                      pathInVolume: file.libraryPathInVolume).resolved
         if let root = libraryRoot {
             Paths.ensure(root.appending(path: "Bottles"))
             Paths.ensure(root.appending(path: "Covers"))
         }
+        refreshPlaces()
     }
 
     func setLibrary(_ url: URL) {
         Paths.ensure(url)
+        let loc = StorageLocation(url)
         file.libraryPath = url.path
-        if let vol = VolumeInfo.of(url) {
-            file.libraryVolumeUUID = vol.uuid
-            let mount = vol.mountPoint.standardizedFileURL.path
-            let full = url.standardizedFileURL.path
-            file.libraryPathInVolume = full.hasPrefix(mount) ? String(full.dropFirst(mount.count).trimmingPrefix("/")) : nil
+        if loc.volumeUUID != nil {
+            file.libraryVolumeUUID = loc.volumeUUID
+            file.libraryPathInVolume = loc.pathInVolume
         }
         save()
         refresh()
     }
 
+    /// `settings.json` contiene la API key di SteamGridDB: lo rendo leggibile solo dall'utente (0600).
     func save() {
         Paths.ensure(Paths.appSupport)
         let enc = JSONEncoder()
         enc.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try? enc.encode(file).write(to: Paths.settingsFile, options: .atomic)
+        guard let data = try? enc.encode(file) else { return }
+        try? data.write(to: Paths.settingsFile, options: [.atomic])
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: Paths.settingsFile.path)
     }
 }
 

@@ -66,7 +66,7 @@ struct LogView: View {
         .task {
             var lastSize = -1
             while !Task.isCancelled {
-                let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+                let size = LogFile.size(url)
                 if size != lastSize {
                     lastSize = size
                     load()
@@ -84,14 +84,8 @@ struct LogView: View {
     }
 
     private func load() {
-        guard let h = try? FileHandle(forReadingFrom: url) else { return }
-        defer { try? h.close() }
-        let end = (try? h.seekToEnd()) ?? 0
-        let start = end > UInt64(Self.maxBytes) ? end - UInt64(Self.maxBytes) : 0
-        try? h.seek(toOffset: start)
-        let data = (try? h.readToEnd()) ?? Data()
-        truncated = start > 0
-        let text = String(decoding: data, as: UTF8.self)
+        let (text, cut) = LogFile.tail(url, maxBytes: Self.maxBytes)
+        truncated = cut
         lines = text.split(separator: "\n", omittingEmptySubsequences: false)
     }
 }

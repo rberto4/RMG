@@ -28,9 +28,10 @@ struct GameDetailView: View {
     private func content(_ game: Game) -> some View {
         let bottle = bottles.bottle(game.bottleID)
         let engine = engines.engine(bottle?.file.engine)
-        let cover = ArtCache.image(library.artURL(game, .cover, settings: settings))
+        let coverURL = library.artURL(game, .cover, settings: settings)
+        let cover = ArtCache.image(coverURL)
         let backdrop = ArtCache.image(library.artURL(game, .hero, settings: settings)) ?? cover
-        let accent = ArtCache.accent(cover) ?? .accentColor
+        let accent = ArtCache.accent(for: coverURL) ?? .accentColor
         let session = runner.runningGame(game.id)
         let available = settings.libraryRoot != nil && bottle.map(bottles.isAvailable) == true
 
@@ -147,6 +148,7 @@ struct GameDetailView: View {
             }
         }
         .navigationTitle(game.name)
+        .floatingTabBar()
         .task(id: bottle?.folder) { slowDisk = slowDiskWarning(game) }
         .task(id: game.exe) {
             antiCheat = bottle.flatMap { b in Compatibility.antiCheat(inFolder: b.driveC.appending(path: game.exe).deletingLastPathComponent()) }
@@ -189,7 +191,7 @@ struct GameDetailView: View {
         if let last = runner.sessions.first(where: { $0.gameID == game.id }), let ended = last.ended, !last.stoppedByUser,
            ended.timeIntervalSince(last.started) < Diagnosis.quickExit {
             let bottle = bottles.bottle(game.bottleID)
-            let d = Diagnosis.analyze(log: last.log, settings: game.settings ?? bottle?.file.settings ?? RunSettings(), hadOrphan: last.hadOrphan)
+            let d = Diagnosis.cached(log: last.log, settings: game.settings ?? bottle?.file.settings ?? RunSettings(), hadOrphan: last.hadOrphan)
             VStack(alignment: .leading, spacing: 10) {
                 Label("Il gioco si è chiuso dopo \(Int(ended.timeIntervalSince(last.started))) secondi", systemImage: "exclamationmark.triangle.fill")
                     .font(.headline).foregroundStyle(.orange)

@@ -276,6 +276,30 @@ struct CardRow<Trailing: View>: View {
 
 // MARK: - Barra di navigazione mobile
 
+extension View {
+    /// Mette la barra mobile al centro della barra degli strumenti quando la barra laterale è nascosta.
+    /// Va applicata anche alle pagine aperte dentro un `NavigationStack` (scheda gioco, container):
+    /// lì la voce centrale della pagina principale non viene mostrata.
+    func floatingTabBar() -> some View { modifier(FloatingTabBarToolbar()) }
+}
+
+private struct FloatingTabBarToolbar: ViewModifier {
+    @Environment(AppNavigation.self) private var nav
+
+    func body(content: Content) -> some View {
+        @Bindable var nav = nav
+        content.toolbar {
+            if nav.showsTabs {
+                ToolbarItem(placement: .principal) {
+                    FloatingTabBar(selection: $nav.selection)
+                        .transition(.scale(scale: 0.85).combined(with: .opacity))
+                }
+                .sharedBackgroundVisibility(.hidden)
+            }
+        }
+    }
+}
+
 /// Barra a capsula in vetro in cima alla finestra (come Apple Games): si usa al posto della barra laterale
 /// a tutto schermo o con la finestra stretta. La pillola della sezione scelta scorre con un'animazione.
 struct FloatingTabBar: View {
@@ -298,6 +322,9 @@ struct FloatingTabBar: View {
         .padding(4)
         .glassEffect(.regular, in: .capsule)
         .animation(.spring(response: 0.35, dampingFraction: 0.82), value: selection)
+        // Nella barra degli strumenti le voci prenderebbero tutte il nome della prima: le tengo separate.
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Sezioni")
     }
 
     private func tab(_ item: SidebarItem, _ title: String) -> some View {
@@ -318,7 +345,9 @@ struct FloatingTabBar: View {
                 .contentShape(.capsule)
         }
         .buttonStyle(.plain)
+        .help(title)
         .accessibilityLabel(title)
+        .accessibilityIdentifier("tab-\(title)")
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

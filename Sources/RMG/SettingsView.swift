@@ -244,6 +244,7 @@ struct OtherPlacesSection: View {
                  ? "Puoi tenere alcuni container sul Mac e altri su un SSD esterno. Aggiungi qui l'altro disco, poi apri un container e scegli «Sposta su…»."
                  : "Per spostare un container apri la sua pagina e scegli «Sposta su…». I giochi restano in libreria. Conviene tenere la Libreria RMG sul Mac: così i giochi dei container sul Mac funzionano anche con l'SSD scollegato.")
         }
+        .task { settings.refresh() } // spazio libero aggiornato quando si apre la pagina
         .alert("Non posso usare questa cartella", isPresented: .constant(problem != nil)) {
             Button("OK") { problem = nil }
         } message: { Text(problem ?? "") }
@@ -329,17 +330,7 @@ struct MoveLibrarySheet: View {
                 Label("Chiudi prima i giochi e i programmi in esecuzione.", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
             }
             if let job {
-                switch job.state {
-                case .measuring: ProgressView { Text("Calcolo la dimensione…") }
-                case .copying:
-                    ProgressView(value: job.progress) {
-                        Text("\(Paths.bytes(job.copiedBytes)) di \(Paths.bytes(job.totalBytes))")
-                    } currentValueLabel: { Text(job.remainingText ?? "") }
-                case .verifying: ProgressView { Text("Verifico la copia file per file…") }
-                case .done: Label(job.move ? "Libreria spostata." : "Copia verificata: ora RMG usa la nuova posizione.", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-                case .failed(let msg): Label(msg, systemImage: "xmark.octagon.fill").foregroundStyle(.red)
-                case .idle: EmptyView()
-                }
+                CopyProgressView(job: job, doneText: job.move ? "Libreria spostata." : "Copia verificata: ora RMG usa la nuova posizione.")
             } else {
                 Text(CopyJob.sameVolume(settings.libraryURL, destination)
                      ? "Stesso disco: lo spostamento è istantaneo."

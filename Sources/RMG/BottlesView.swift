@@ -197,6 +197,9 @@ struct BottleDetailView: View {
     @ViewState private var note: String?
     @ViewState private var confirmReinstall: URL?
     @ViewState private var moveTo: ContainerPlace?
+    /// Letti dal disco in `.task`, non a ogni aggiornamento della vista.
+    @ViewState private var logFiles: [URL] = []
+    @ViewState private var setupFiles: [URL] = []
 
     var body: some View {
         if let bottle = bottles.bottle(bottleID), !bottles.isAvailable(bottle) {
@@ -241,7 +244,12 @@ struct BottleDetailView: View {
         }
         .rmgBackground()
         .navigationTitle(bottle.name)
+        .floatingTabBar()
         .task(id: bottle.id) { size = await Shell.diskUsage(bottle.folder) }
+        .task(id: "\(bottle.id)-\(runner.sessions.count)-\(runner.running.count)") {
+            logFiles = Self.recentLogs(bottle)
+            setupFiles = KeptSetups.list(for: bottle)
+        }
         .alert("Spostare «\(bottle.name)» nel Cestino?", isPresented: $confirmDelete) {
             Button("Sposta nel Cestino", role: .destructive) { delete(bottle, engine: engine) }
             Button("Annulla", role: .cancel) {}
@@ -416,7 +424,7 @@ struct BottleDetailView: View {
 
     @ViewBuilder private func sessions(_ bottle: Bottle) -> some View {
         let list = runner.sessions.filter { $0.bottleID == bottle.id }
-        let oldLogs = recentLogs(bottle).filter { url in !list.contains { $0.log == url } }
+        let oldLogs = logFiles.filter { url in !list.contains { $0.log == url } }
         if !list.isEmpty || !oldLogs.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
                 SectionLabel(title: "Attività")
@@ -455,10 +463,13 @@ struct BottleDetailView: View {
         }
     }
 
-    private func recentLogs(_ bottle: Bottle) -> [URL] {
+    private static func recentLogs(_ bottle: Bottle) -> [URL] {
         let files = (try? FileManager.default.contentsOfDirectory(at: bottle.logsDir, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
-        func date(_ u: URL) -> Date { (try? u.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast }
-        return files.filter { $0.pathExtension == "log" }.sorted { date($0) > date($1) }
+        // Data letta una volta per file, non a ogni confronto dell'ordinamento.
+        let dated = files.filter { $0.pathExtension == "log" }.map { url in
+            (url, (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast)
+        }
+        return dated.sorted { $0.1 > $1.1 }.prefix(12).map(\.0)
     }
 
     private func pickAndRun(_ bottle: Bottle, engine: Engine?) {
@@ -488,7 +499,7 @@ struct BottleDetailView: View {
 
     /// Setup eseguiti in questo container, conservati da RMG: si possono rilanciare per riparare un launcher.
     @ViewBuilder private func keptSetups(_ bottle: Bottle, engine: Engine?) -> some View {
-        let setups = KeptSetups.list(for: bottle)
+        let setups = setupFiles
         if !setups.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
                 SectionLabel(title: "Setup conservati")
@@ -512,7 +523,7 @@ struct BottleDetailView: View {
     @ViewBuilder private func quickExit(_ bottle: Bottle) -> some View {
         if let last = runner.sessions.first(where: { $0.bottleID == bottle.id && $0.gameID == nil }),
            let ended = last.ended, !last.stoppedByUser, ended.timeIntervalSince(last.started) < Diagnosis.quickExit {
-            let d = Diagnosis.analyze(log: last.log, settings: bottle.file.settings, hadOrphan: last.hadOrphan)
+            let d = Diagnosis.cached(log: last.log, settings: bottle.file.settings, hadOrphan: last.hadOrphan)
             if !d.hints.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     Label("«\(last.title)» si è chiuso dopo \(Int(ended.timeIntervalSince(last.started))) secondi", systemImage: "exclamationmark.triangle.fill")
@@ -587,17 +598,7 @@ struct MoveContainerSheet: View {
             if let finished {
                 Label(finished, systemImage: "checkmark.circle.fill").foregroundStyle(.green)
             } else if let job {
-                switch job.state {
-                case .measuring: ProgressView { Text("Calcolo la dimensione…") }
-                case .copying:
-                    ProgressView(value: job.progress) {
-                        Text("\(Paths.bytes(job.copiedBytes)) di \(Paths.bytes(job.totalBytes))")
-                    } currentValueLabel: { Text(job.remainingText ?? "") }
-                case .verifying: ProgressView { Text("Verifico la copia file per file…") }
-                case .done: Label("Copia verificata.", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-                case .failed(let msg): Label(msg, systemImage: "xmark.octagon.fill").foregroundStyle(.red)
-                case .idle: EmptyView()
-                }
+                CopyProgressView(job: job, doneText: "Copia verificata.")
             } else {
                 Text("RMG copia il container, controlla la copia file per file e solo dopo, se vuoi, mette l'originale nel Cestino. I giochi restano in libreria: cambia solo il disco da cui si caricano.")
                     .font(.callout).foregroundStyle(.secondary)
@@ -660,6 +661,7 @@ struct MoveContainerSheet: View {
             bottles.save(old)
             finished = "Container copiato su «\(place.title)». L'originale resta come «\(old.file.name)»."
         }
+        settings.refresh() // spazio libero dei dischi cambiato
         bottles.reload(settings)
         runner.watch(bottles.bottles)
     }
