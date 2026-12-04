@@ -111,6 +111,8 @@ nonisolated struct SettingsFile: Codable, Sendable {
     var steamGridDBKey: String?
     /// Dischi (UUID) per cui ho già mostrato l'avviso "USB lento".
     var slowDiskWarned: [String]?
+    /// Presentazione del primo avvio completata (o saltata).
+    var onboardingDone: Bool?
 
     static let standard = SettingsFile(libraryPath: Paths.defaultLibrary.path)
 }
@@ -144,6 +146,11 @@ final class AppSettings {
     var steamGridDBKey: String {
         get { file.steamGridDBKey ?? "" }
         set { file.steamGridDBKey = newValue.trimmingCharacters(in: .whitespacesAndNewlines); save() }
+    }
+
+    var onboardingDone: Bool {
+        get { file.onboardingDone ?? false }
+        set { file.onboardingDone = newValue; save() }
     }
 
     func markSlowDiskWarned(_ uuid: String) {

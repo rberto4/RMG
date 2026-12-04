@@ -29,7 +29,8 @@ Con i soli Command Line Tools la macro `@State` di macOS 27 non è disponibile. 
 
 | File | Contenuto |
 |---|---|
-| `RMGApp.swift` | `@main`, barra laterale, store nell'environment, controllo di Rosetta |
+| `RMGApp.swift` | `@main`, barra laterale, `AppNavigation` (sezione visibile, presentazione), menu Aiuto, controllo di Rosetta |
+| `Onboarding.swift` | Presentazione del primo avvio: benvenuto, preparazione del Mac, container, primo container, primi passi |
 | `Theme.swift` | Viola di sistema (`systemPurple`), sfondo con bagliori, `SectionHeader`, `GlyphTile`, `SidebarRow` |
 | `Engines.swift` / `EnginesView.swift` | Import dei motori da Sikarugir, renderer, aggiornamento di D3DMetal |
 | `Bottles.swift` / `BottlesView.swift` / `BottleSettingsForm.swift` | Container: creazione, impostazioni, programmi recenti |
@@ -40,6 +41,12 @@ Con i soli Command Line Tools la macro `@State` di macOS 27 non è disponibile. 
 | `CopyJob.swift` / `SettingsView.swift` | Impostazioni e spostamento della libreria su un altro disco |
 | `GuideView.swift` / `LogView.swift` | Guida e log |
 | `Paths.swift` / `Shell.swift` | Percorsi e utility per lanciare processi |
+
+## Primo avvio
+
+`OnboardingView` si apre quando `settings.json` non ha `onboardingDone` e non ci sono container. Chi usava già RMG non la vede: il flag viene impostato in silenzio. Si riapre da Aiuto → Benvenuto in RMG. Per svilupparla senza toccare i dati: `RMG_ONBOARDING=1` la mostra a ogni avvio, per esempio `open -n --env RMG_ONBOARDING=1 build/RMG.app`.
+
+La pagina «Prepariamo il Mac» installa Rosetta, mostra l'import dei componenti e permette di scegliere la cartella della libreria, ma solo finché è vuota. Per spostarne una piena c'è Impostazioni → Archiviazione. Il primo container usa `BottleStore.create`, la stessa funzione di «Nuovo container».
 
 ## Dove stanno i dati
 

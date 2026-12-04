@@ -21,7 +21,7 @@
 
 RMG raccoglie i giochi Windows in una libreria con copertine e li avvia con un clic. Sotto usa **Wine** e la traduzione grafica di Apple **D3DMetal** (Game Porting Toolkit). L'utente però non vede niente di tutto questo: niente prefix, niente variabili d'ambiente, niente terminale.
 
-Per ora è pensata per **GTA V Enhanced** e **Red Dead Redemption 2** con il Rockstar Games Launcher, e per i giochi dell'**Epic Games Store**. Le regole però sono uguali per tutti i giochi: RMG non contiene impostazioni scritte a mano per singoli titoli.
+Funziona con i giochi installati dai launcher più diffusi (Epic Games Store, Rockstar Games Launcher, Steam…) e con i giochi a sé. Le regole sono uguali per tutti: RMG non contiene impostazioni scritte a mano per singoli titoli.
 
 > [!NOTE]
 > RMG è in sviluppo. La prima versione installabile (**0.1**) arriverà nelle [Release](../../releases) come DMG pronta da installare. Nel frattempo si può compilare dai sorgenti (vedi sotto).
@@ -94,8 +94,10 @@ Per lo sviluppo basta `swift build && swift run`.
 
 ## Primi passi
 
-1. **Container → Nuovo container**: dagli un nome, per esempio «Rockstar».
-2. Nel container, **Esegui un programma…**: scegli il setup del launcher (per esempio `Rockstar-Games-Launcher.exe`). Gli installer usano già la grafica giusta da soli.
+Al primo avvio una breve presentazione controlla Rosetta, prepara i componenti Windows, spiega cosa sono i container e ti fa creare il primo. Si può rivedere da **Aiuto → Benvenuto in RMG**. Se preferisci fare a mano:
+
+1. **Container → Nuovo container**: dagli un nome, per esempio «Epic».
+2. Nel container, **Esegui un programma…**: scegli il setup del launcher (per esempio `EpicInstaller.msi`). Gli installer usano già la grafica giusta da soli.
 3. Accedi al launcher e scarica il gioco.
 4. **Libreria → Aggiungi gioco**: scegli il container e l'eseguibile del gioco (o del launcher).
 5. Premi **Gioca**.
@@ -133,7 +135,7 @@ I dettagli tecnici (struttura dei file, dove stanno i dati, come rigenerare l'ic
 - [x] Diagnosi dei crash, riconoscimento degli anti-cheat, Guida
 - [x] Libreria su SSD esterno, aggiornamento di D3DMetal
 - [x] Interfaccia in stile Apple Games, accento viola
-- [ ] Primo avvio guidato
+- [x] Primo avvio guidato (presentazione, preparazione del Mac, primo container)
 - [ ] Comandi nella barra dei menu e scorciatoie da tastiera
 - [ ] Log in una finestra separata
 - [ ] **0.1**: prima DMG nelle Release

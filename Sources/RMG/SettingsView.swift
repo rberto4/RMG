@@ -147,17 +147,7 @@ struct SettingsView: View {
     }
 
     private func chooseFolder() {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.canCreateDirectories = true
-        panel.prompt = "Usa questa cartella"
-        panel.message = "Scegli dove tenere la Libreria RMG (container, giochi, copertine)."
-        guard panel.runModal() == .OK, var url = panel.url, let vol = VolumeInfo.of(url) else { return }
-        // Se scelgo la radice di un disco, creo una cartella dedicata.
-        if url.standardizedFileURL == vol.mountPoint.standardizedFileURL {
-            url = url.appending(path: "RMG Library", directoryHint: .isDirectory)
-        }
+        guard let (url, vol) = LibraryFolderPanel.choose() else { return }
         switch vol.verdict {
         case .blocked(let reason): blockedReason = reason
         case .caseSensitive: caseSensitiveCandidate = url
@@ -190,6 +180,24 @@ struct SettingsView: View {
     private func excludeFromSpotlight(_ volume: VolumeInfo) {
         FileManager.default.createFile(atPath: volume.mountPoint.appending(path: ".metadata_never_index").path, contents: nil)
         spotlightExcluded = Paths.exists(volume.mountPoint.appending(path: ".metadata_never_index"))
+    }
+}
+
+/// Pannello per scegliere la cartella della Libreria RMG (Impostazioni e primo avvio).
+enum LibraryFolderPanel {
+    static func choose() -> (URL, VolumeInfo)? {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.prompt = "Usa questa cartella"
+        panel.message = "Scegli dove tenere la Libreria RMG (container, giochi, copertine)."
+        guard panel.runModal() == .OK, var url = panel.url, let vol = VolumeInfo.of(url) else { return nil }
+        // Se scelgo la radice di un disco, creo una cartella dedicata.
+        if url.standardizedFileURL == vol.mountPoint.standardizedFileURL {
+            url = url.appending(path: "RMG Library", directoryHint: .isDirectory)
+        }
+        return (url, vol)
     }
 }
 

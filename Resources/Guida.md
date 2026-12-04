@@ -3,6 +3,8 @@ RMG fa girare i programmi Windows direttamente sul Mac, senza macchine virtuali.
 - **Container**: un piccolo "PC Windows", con il suo disco C:. Dentro installi un launcher e i suoi giochi.
 - **Gioco**: una scheda della libreria che punta all'eseguibile del gioco dentro un container.
 
+Per rivedere la presentazione del primo avvio: menu **Aiuto → Benvenuto in RMG**.
+
 ## Un container per launcher
 Crea un container per ogni launcher (per esempio una per Steam, una per Epic) e installa lì dentro tutti i giochi di quel launcher. Così il launcher si installa e si aggiorna una volta sola, e i problemi di un container non toccano gli altri.
 - Un gioco senza launcher può stare in un container tutto suo.
