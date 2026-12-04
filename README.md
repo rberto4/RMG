@@ -24,7 +24,7 @@ RMG raccoglie i giochi Windows in una libreria con copertine e li avvia con un c
 Per ora è pensata per **GTA V Enhanced** e **Red Dead Redemption 2** con il Rockstar Games Launcher, e per i giochi dell'**Epic Games Store**. Le regole però sono uguali per tutti i giochi: RMG non contiene impostazioni scritte a mano per singoli titoli.
 
 > [!NOTE]
-> RMG è in sviluppo. La prima versione installabile (**0.1**) arriverà nelle [Release](../../releases) come DMG firmato. Nel frattempo si può compilare dai sorgenti (vedi sotto).
+> RMG è in sviluppo. La prima versione installabile (**0.1**) arriverà nelle [Release](../../releases) come DMG pronta da installare. Nel frattempo si può compilare dai sorgenti (vedi sotto).
 
 ## Cosa fa
 
@@ -61,8 +61,23 @@ Per ora è pensata per **GTA V Enhanced** e **Red Dead Redemption 2** con il Roc
 ### Dalla release (presto)
 
 1. Scarica `RMG-0.1.dmg` dalle [Release](../../releases).
-2. Trascina **RMG** in **Applicazioni**.
+2. Aprila e trascina **RMG** sulla cartella **Applicazioni**.
 3. Aprila. Al primo avvio prepara i componenti Windows da sola (ci vuole circa un minuto).
+
+> [!IMPORTANT]
+> **Primo avvio di un'app non notarizzata.** Per ora RMG non è firmata con un certificato Apple Developer ID, quindi la prima volta macOS la blocca con il messaggio «Apple non può verificare che "RMG" sia priva di malware». Per aprirla:
+>
+> 1. Premi **Fine** sul messaggio.
+> 2. Apri **Impostazioni di Sistema → Privacy e sicurezza** e scorri in fondo.
+> 3. Accanto a «RMG è stata bloccata…» premi **Apri comunque** e conferma con la password o il Touch ID.
+>
+> Va fatto una volta sola. In alternativa, dal Terminale:
+>
+> ```bash
+> xattr -dr com.apple.quarantine /Applications/RMG.app
+> ```
+>
+> Ogni release ha accanto il file `.sha256`, per controllare che la DMG scaricata sia integra: `shasum -a 256 RMG-0.1.dmg`.
 
 ### Dai sorgenti
 
@@ -121,7 +136,8 @@ I dettagli tecnici (struttura dei file, dove stanno i dati, come rigenerare l'ic
 - [ ] Primo avvio guidato
 - [ ] Comandi nella barra dei menu e scorciatoie da tastiera
 - [ ] Log in una finestra separata
-- [ ] **0.1**: DMG firmato e notarizzato nelle Release
+- [ ] **0.1**: prima DMG nelle Release
+- [ ] Firma Developer ID e notarizzazione (niente più «Apri comunque»)
 
 ## Ringraziamenti
 

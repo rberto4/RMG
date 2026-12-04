@@ -18,6 +18,7 @@ Bastano i Command Line Tools (Swift 6.2, SDK macOS 27):
 ```bash
 swift build                 # debug
 ./make-app.sh               # Release + bundle firmato ad-hoc in ~/Applications/RMG.app
+./make-dmg.sh 0.1           # build/RMG-0.1.dmg per le Release (non installa niente)
 ```
 
 Il package imposta `.defaultIsolation(MainActor.self)`. Le costanti statiche usate fuori dal main actor vanno marcate `nonisolated`.
@@ -119,4 +120,13 @@ Il viola è `NSColor.systemPurple`, lo stesso di iOS (#AF52DE in chiaro, #BF5AF2
 
 ## Release
 
-La versione sta in `make-app.sh` (`VERSION`). Il DMG firmato e notarizzato per le Release di GitHub arriverà con la 0.1: serve un certificato Developer ID e `notarytool`.
+Per pubblicare una versione:
+
+```bash
+./make-dmg.sh 0.1
+gh release create v0.1 build/RMG-0.1.dmg build/RMG-0.1.dmg.sha256 --title "RMG 0.1" --notes-file note.md
+```
+
+`make-dmg.sh` lancia `make-app.sh` con `NO_INSTALL=1` e `VERSION=<versione>`, così crea solo `build/RMG.app` senza toccare la copia installata. Poi crea con `hdiutil` una DMG APFS compressa (ULFO) che contiene `RMG.app` e il collegamento «Applicazioni», più il suo SHA-256.
+
+La firma è **ad-hoc**: l'app è installabile, ma al primo avvio macOS chiede «Apri comunque» in Impostazioni di Sistema → Privacy e sicurezza. Il README spiega come fare. Per toglierlo servono un certificato Developer ID (Apple Developer Program), `codesign --options runtime` con le entitlement necessarie a Wine e la notarizzazione con `xcrun notarytool` + `stapler`.

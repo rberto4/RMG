@@ -1,5 +1,6 @@
 #!/bin/zsh
-# Compila RMG in Release e installa RMG.app in ~/Applications.
+# Compila RMG in Release, crea build/RMG.app e la installa in ~/Applications.
+# Con NO_INSTALL=1 crea solo build/RMG.app (lo usa make-dmg.sh).
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -12,7 +13,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/RMG"
 [ -d Resources ] && cp -R Resources/. "$APP/Contents/Resources/"
 
-VERSION="0.1"
+VERSION="${VERSION:-0.1}"
 cat > "$APP/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -36,6 +37,8 @@ cat > "$APP/Contents/Info.plist" <<EOF
 EOF
 
 codesign --force --deep --sign - "$APP"
+
+[ "${NO_INSTALL:-0}" = 1 ] && { echo "Creata: $APP"; exit 0; }
 
 mkdir -p "$HOME/Applications"
 rm -rf "$HOME/Applications/RMG.app"
