@@ -88,6 +88,8 @@ struct SettingsView: View {
                 Text("Con una API key gratuita di SteamGridDB (steamgriddb.com → Preferenze → API) RMG scarica copertine e sfondi. A SteamGridDB viene inviato solo il nome del gioco.")
             }
 
+            ControllersSection()
+
             Section("Sistema") {
                 LabeledContent("Rosetta 2") {
                     if Rosetta.isInstalled {

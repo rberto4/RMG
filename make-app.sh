@@ -11,6 +11,8 @@ APP="build/RMG.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/RMG"
+# Lettore dei controller: Intel, come la libreria del motore che carica (gira con Rosetta).
+clang -arch x86_64 -O2 -Wall -mmacosx-version-min=27.0 -o "$APP/Contents/MacOS/rmg-controller" Helpers/rmg-controller.c
 [ -d Resources ] && cp -R Resources/. "$APP/Contents/Resources/"
 
 VERSION="${VERSION:-0.1}"

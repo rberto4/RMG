@@ -58,6 +58,13 @@ RMG riconosce gli anti-cheat dai loro file e te lo dice nella scheda del gioco.
 Se il gioco permette di scegliere fra **DirectX 12** e **Vulkan**, scegli DirectX 12: con D3DMetal va su Metal direttamente, mentre Vulkan passa da MoltenVK ed è più lento.
 - Se il gioco parte già in Vulkan e crasha prima del menu, cambia l'opzione nel suo file delle impostazioni. Di solito sta in Documenti del disco C: (Container → Apri C: → users → il tuo nome → Documents).
 
+## Controller
+I controller Xbox, PlayStation (DualShock 4, DualSense) e Switch Pro funzionano da soli: i giochi li vedono come un controller Xbox, con i tasti giusti a schermo.
+
+Gli altri controller (per esempio un pad PS2 con adattatore USB o un pad generico) si configurano una volta in **Impostazioni → Controller**: premi «Configura…» e poi i tasti che RMG chiede. Se il pad ha un tasto «Analog», accendilo prima di iniziare. La configurazione vale per tutti i container. Se un container è già acceso (per esempio Steam), chiudilo e riaprilo.
+
+Per provare tasti e levette dentro Windows: pagina del container → **Controller**.
+
 ## Prestazioni
 - Tieni la Libreria RMG su un disco APFS veloce (interno, Thunderbolt o USB 3.1 da 10 Gb/s).
 - «Advertise AVX» (in Avanzate) serve a molti giochi recenti: lascialo acceso.

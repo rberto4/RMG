@@ -549,6 +549,7 @@ struct BottleDetailView: View {
                 tool("Gestione attività", "chart.bar.doc.horizontal", "taskmgr", bottle, engine)
                 tool("Configurazione", "slider.horizontal.3", "winecfg", bottle, engine)
                 tool("Registro", "list.bullet.indent", "regedit", bottle, engine)
+                tool("Controller", "gamecontroller", "joy.cpl", bottle, engine)
             }
         }
     }

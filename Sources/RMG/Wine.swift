@@ -23,6 +23,8 @@ nonisolated enum WineEnvironment {
         env["WINEBOOT_HIDE_DIALOG"] = "1"
         env["DOTNET_EnableWriteXorExecute"] = "0"
         env["SDL_JOYSTICK_MFI"] = "0"
+        // Controller configurati in Impostazioni → Controller: i giochi li vedono come controller Xbox.
+        if let maps = ControllerMappings.environmentValue() { env["SDL_GAMECONTROLLERCONFIG"] = maps }
         env["QMLSCENE_DEVICE"] = "softwarecontext"
         env["CX_FWD_COMPAT_GL_CTX"] = "1"
         env["MVK_CONFIG_RESUME_LOST_DEVICE"] = "1"
@@ -294,9 +296,13 @@ final class WineRunner {
                          settings: game.settings ?? bottle.file.settings, cwd: exe.deletingLastPathComponent(), game: game)
     }
 
-    /// Strumenti di Wine: cmd, winecfg, regedit, taskmgr.
+    /// Strumenti di Wine: cmd, winecfg, regedit, taskmgr, joy.cpl (prova dei controller).
     func runTool(_ tool: String, in bottle: Bottle, engine: Engine) async throws {
-        let args = tool == "cmd" ? ["start", "cmd"] : [tool]
+        let args = switch tool {
+        case "cmd": ["start", "cmd"]
+        case "joy.cpl": ["control", "joy.cpl"]
+        default: [tool]
+        }
         try await launch(args, title: tool, in: bottle, engine: engine)
     }
 

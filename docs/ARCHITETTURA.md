@@ -17,7 +17,7 @@ Bastano i Command Line Tools (Swift 6.2, SDK macOS 27):
 
 ```bash
 swift build                 # debug
-./make-app.sh               # Release + bundle firmato ad-hoc in ~/Applications/RMG.app
+./make-app.sh               # Release + rmg-controller + bundle firmato ad-hoc in ~/Applications/RMG.app
 ./make-dmg.sh 0.1           # build/RMG-0.1.dmg per le Release (non installa niente)
 ```
 
@@ -36,6 +36,7 @@ Con i soli Command Line Tools la macro `@State` di macOS 27 non è disponibile. 
 | `Engines.swift` / `EnginesView.swift` | Import dei motori da Sikarugir, renderer, aggiornamento di D3DMetal |
 | `Bottles.swift` / `BottlesView.swift` / `BottleSettingsForm.swift` | Container: creazione, impostazioni, programmi recenti |
 | `Library.swift` / `LibraryView.swift` / `GameDetailView.swift` / `AddGameWizard.swift` | Libreria dei giochi |
+| `Controllers.swift` / `Helpers/rmg-controller.c` | Controller: elenco dei pad collegati, procedura guidata di configurazione, mappature salvate |
 | `Wine.swift` | `WineRunner` e `WineEnvironment`: avvio dei processi, variabili d'ambiente, log |
 | `Compatibility.swift` / `Diagnostics.swift` | Regole automatiche: installer, anti-cheat, diagnosi dei crash |
 | `Covers.swift` | Copertine locali e SteamGridDB (facoltativo) |
@@ -55,6 +56,7 @@ La pagina «Prepariamo il Mac» installa Rosetta, mostra l'import dei componenti
 |---|---|
 | Motori (Wine + Frameworks + renderer) | `~/Library/Application Support/RMG/Engines/<nome>/` con `engine.json` |
 | Impostazioni | `~/Library/Application Support/RMG/settings.json` |
+| Controller configurati | `~/Library/Application Support/RMG/controllers.json` (GUID, nome, riga di mappatura) |
 | Setup salvati (per «Reinstalla») | `~/Library/Application Support/RMG/Installers/<id container>/` |
 | Log | `~/Library/Logs/RMG/<container>/<programma>-<data>.log` |
 | Libreria RMG (anche su SSD esterno APFS) | Si sceglie in Impostazioni → Archiviazione. Predefinita: `~/Library/Application Support/RMG/Library/` |
@@ -111,6 +113,15 @@ Sono uguali per tutti i giochi e stanno in `Compatibility.swift` e `Diagnostics.
 Il riconoscimento (`Launchers.installed`) controlla solo l'esistenza di pochi file, quindi gira a ogni lettura dei container: anche i container creati a mano riconoscono il launcher installato. «Avvia» apre il launcher con la sua grafica (`renderer` del profilo: DXVK per i launcher con interfaccia web, che spesso usano Direct3D 10; Steam usa quella del container). I giochi aggiunti alla libreria usano la grafica del container o la propria.
 
 Icone: `LauncherArt` legge l'icona originale dal `.exe` del launcher installato (`ExeIcon`: risorse PE → RT_GROUP_ICON → `.ico`) e la salva in `Cache/Launchers/<id>.png`. I loghi non stanno nel repository perché sono marchi dei rispettivi proprietari; finché un launcher non è installato si vede un riquadro con i suoi colori e la sigla.
+
+## Controller
+
+Wine legge i controller con la libreria SDL del motore (`Frameworks/libSDL2-2.0.0.dylib`): se SDL riconosce il pad come «game controller», Wine lo presenta ai giochi come un controller Xbox (XInput). Xbox, PlayStation e Switch Pro sono riconosciuti da soli; i pad generici no, e i giochi solo-XInput li ignorano.
+
+- `rmg-controller` (`Helpers/rmg-controller.c`) carica la **stessa** libreria SDL del motore, con le stesse variabili (`SDL_JOYSTICK_MFI=0`, `SDL_GAMECONTROLLERCONFIG`), e scrive su stdout righe JSON: l'elenco dei pad (GUID, «riconosciuto», posizione degli assi) e i singoli tasti, assi e croci direzionali. È compilato per x86_64 da `make-app.sh` perché la libreria del motore è solo Intel: gira con Rosetta, come i giochi. Si chiude quando RMG non c'è più.
+- `ControllersSection` (Impostazioni → Controller) lo tiene aperto solo mentre la sezione è visibile. La procedura guidata (`ControllerSetupSheet`) chiede un comando alla volta e costruisce la riga di mappatura standard (`GUID,nome,a:b2,dpup:h0.1,leftx:a0,lefttrigger:+a2,…`); i grilletti a riposo in fondo diventano `aN`, le croci direzionali fatte con assi `+aN`/`-aN`. Ogni comando fisico si usa una volta sola.
+- Le mappature stanno in `controllers.json`. `WineEnvironment` le passa a ogni avvio in `SDL_GAMECONTROLLERCONFIG` (una per riga), che Wine legge quando il container si accende (winebus parte con il wineserver): un container già acceso va chiuso e riaperto. Dopo il salvataggio RMG riavvia `rmg-controller` e controlla che il pad risulti riconosciuto.
+- Il riquadro «Controller» del container apre `control joy.cpl` per provare tasti e levette dentro Windows.
 
 ## Guida
 

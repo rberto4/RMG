@@ -79,6 +79,7 @@ Funziona con i giochi installati dai launcher più diffusi (Epic Games Store, Ro
 
 - **Diagnosi automatica**: se un gioco si chiude entro 20 secondi, RMG legge il log. Quando la causa è chiara (per esempio un gioco DirectX 10 con D3DMetal) propone il pulsante per correggerla.
 - **Anti-cheat riconosciuto**: BattlEye, Easy Anti-Cheat, Vanguard, Ricochet, EA Javelin… li riconosce dai file del gioco e spiega subito perché il multiplayer potrebbe non funzionare.
+- **Controller**: Xbox, PlayStation e Switch funzionano da soli. Gli altri (per esempio un pad PS2 con adattatore USB) si configurano una volta con una procedura guidata e i giochi li vedono come un controller Xbox.
 - **Mostra FPS** con l'HUD di Metal e **Modalità Retina** per usare la risoluzione piena dello schermo.
 - **Libreria anche su SSD esterno** (APFS), con spostamento guidato. Puoi anche dividere i container: alcuni sul Mac, altri sull'SSD.
 - **Guida integrata** in italiano: quale grafica scegliere, launcher che restano neri, prestazioni, anti-cheat.
