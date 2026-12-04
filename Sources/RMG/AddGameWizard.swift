@@ -407,12 +407,43 @@ struct AddGameWizard: View {
         onAdded(game.id)
     }
 
+    /// Nome del gioco dalla cartella dell'eseguibile, saltando le cartelle tecniche (regola generica):
     /// "Program Files/Rockstar Games/Grand Theft Auto V Enhanced/PlayGTAV.exe" → "Grand Theft Auto V Enhanced"
-    static func suggestedName(_ exe: String) -> String {
-        let parts = exe.split(separator: "/")
-        if parts.count >= 2 { return String(parts[parts.count - 2]) }
-        return (exe as NSString).deletingPathExtension
+    /// ".../games/Far Cry 5/bin/FarCry5.exe" → "Far Cry 5"
+    /// ".../Hogwarts Legacy/Phoenix/Binaries/Win64/HogwartsLegacy.exe" → "Hogwarts Legacy" (struttura Unreal)
+    nonisolated static func suggestedName(_ exe: String) -> String {
+        let fileName = ((exe as NSString).lastPathComponent as NSString).deletingPathExtension
+        var folders = exe.split(separator: "/").dropLast().map(String.init)
+        var afterBinaries = false
+        while let folder = folders.last {
+            let key = folder.lowercased()
+            if technicalFolders.contains(key) || (key.hasPrefix("windows") && key.hasSuffix("noeditor")) {
+                if key == "binaries" { afterBinaries = true }
+                folders.removeLast()
+                continue
+            }
+            if stopFolders.contains(key) { break }
+            // Unreal: <Gioco>/<NomeProgetto>/Binaries/Win64. Il nome del progetto è interno, uso la cartella sopra.
+            if afterBinaries, folders.count >= 2, !stopFolders.contains(folders[folders.count - 2].lowercased()) {
+                return folders[folders.count - 2]
+            }
+            return folder
+        }
+        return fileName
     }
+
+    /// Cartelle che contengono gli eseguibili ma non dicono il nome del gioco.
+    private nonisolated static let technicalFolders: Set<String> = [
+        "bin", "bin32", "bin64", "bin_x64", "bin_x86", "binaries", "binary",
+        "win32", "win64", "x86", "x64", "x86_64", "amd64", "64bit", "32bit",
+        "retail", "shipping", "release", "final", "client", "game", "exe", "launcher",
+    ]
+    /// Cartelle di sistema o dei launcher: sopra di loro non c'è più il nome del gioco.
+    private nonisolated static let stopFolders: Set<String> = [
+        "drive_c", "program files", "program files (x86)", "programdata", "users",
+        "games", "common", "steamapps", "steam", "epic games", "gog games", "gog galaxy",
+        "ubisoft", "ubisoft game launcher", "ea games", "origin games", "rockstar games",
+    ]
 }
 
 /// Permette di scegliere lo stile del pulsante a runtime.
