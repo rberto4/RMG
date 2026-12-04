@@ -440,5 +440,3 @@ struct AddGameWizard: View {
         "ubisoft", "ubisoft game launcher", "ea games", "origin games", "rockstar games",
     ]
 }
-
-/// Permette di scegliere lo stile del pulsante a runtime.

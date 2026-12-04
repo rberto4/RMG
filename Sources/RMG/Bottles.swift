@@ -55,12 +55,16 @@ nonisolated struct BottleFile: Codable, Hashable, Sendable {
     var created = Date.now
     /// Programmi eseguiti di recente con «Esegui», il più recente per primo: percorsi relativi al C: (o assoluti).
     var recent: [String]?
+    /// Launcher installato con la configurazione guidata (`Launcher.id`): «Avvia» apre lui.
+    var launcher: String?
 }
 
 /// Una bottiglia: `<Libreria RMG>/Bottles/<cartella>/` con `bottle.json` e `prefix/`.
 nonisolated struct Bottle: Identifiable, Hashable, Sendable {
     var file: BottleFile
     var folder: URL
+    /// Launcher trovato nel C: (calcolato alla lettura, non salvato).
+    var launcher: InstalledLauncher?
     var id: UUID { file.id }
     var name: String { file.name }
     var prefix: URL { folder.appending(path: "prefix", directoryHint: .isDirectory) }
@@ -97,13 +101,29 @@ final class BottleStore {
             found += dirs.compactMap { folder in
                 guard let data = try? Data(contentsOf: folder.appending(path: "bottle.json")),
                       let file = try? Self.decoder.decode(BottleFile.self, from: data) else { return nil }
-                return Bottle(file: file, folder: folder)
+                var bottle = Bottle(file: file, folder: folder)
+                bottle.launcher = Launchers.installed(in: bottle)
+                return bottle
             }
         }
         // Lo stesso container in due posti (per esempio una copia lasciata indietro): vale il primo, la Libreria RMG.
         var seen = Set<UUID>()
         bottles = found.filter { seen.insert($0.id).inserted }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        learnLauncherIcons()
+    }
+
+    /// Ricontrolla quali launcher sono installati (dopo un'installazione). Solo controlli di esistenza dei file.
+    func refreshLaunchers() {
+        for i in bottles.indices where isAvailable(bottles[i]) {
+            let found = Launchers.installed(in: bottles[i])
+            if found != bottles[i].launcher { bottles[i].launcher = found }
+        }
+        learnLauncherIcons()
+    }
+
+    private func learnLauncherIcons() {
+        for b in bottles { if let l = b.launcher { LauncherArt.shared.learn(from: l) } }
     }
 
     /// Il container è raggiungibile (il suo disco è collegato).
@@ -141,14 +161,14 @@ final class BottleStore {
     // MARK: Creazione
 
     func create(name: String, engine: Engine, windows: WindowsVersion, settings: AppSettings, runner: WineRunner,
-                in place: ContainerPlace? = nil, completion: @escaping (Bottle?) -> Void) {
+                in place: ContainerPlace? = nil, launcher: String? = nil, completion: @escaping (Bottle?) -> Void) {
         guard createTask == nil,
               let dir = place?.bottlesDir ?? settings.bottlesDir ?? settings.containerPlaces.first(where: \.isAvailable)?.bottlesDir
         else { return }
         createError = nil
         creatingName = name
         let folder = uniqueFolder(for: name, in: dir)
-        let bottle = Bottle(file: BottleFile(name: name, engine: engine.folder, windows: windows), folder: folder)
+        let bottle = Bottle(file: BottleFile(name: name, engine: engine.folder, windows: windows, launcher: launcher), folder: folder)
 
         createTask = Task {
             do {

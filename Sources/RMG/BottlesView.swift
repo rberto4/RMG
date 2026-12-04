@@ -8,7 +8,9 @@ struct BottlesView: View {
     @Environment(AppSettings.self) private var settings
     @Environment(WineRunner.self) private var runner
     @ViewState private var path: [UUID] = []
-    @ViewState private var showNew = false
+    @ViewState private var newContainer: NewContainerRequest?
+
+    private var canCreate: Bool { !engines.engines.isEmpty && settings.containerPlaces.contains(where: \.isAvailable) }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -16,32 +18,11 @@ struct BottlesView: View {
                 if bottles.bottles.isEmpty && !settings.containerPlaces.contains(where: \.isAvailable) {
                     ContentUnavailableView("Disco non collegato", systemImage: "externaldrive.badge.xmark",
                                            description: Text("Collega il disco con la Libreria RMG: i container tornano disponibili da soli."))
-                } else if bottles.bottles.isEmpty {
-                    ContentUnavailableView {
-                        Label("Nessun container", systemImage: "shippingbox")
-                    } description: {
-                        Text("Un container è un piccolo Windows dove installare launcher e giochi.")
-                    } actions: {
-                        Button("Nuovo container") { showNew = true }
-                            .buttonStyle(.glassProminent)
-                            .disabled(engines.engines.isEmpty)
-                        if engines.engines.isEmpty {
-                            Text("Sto preparando i componenti Windows: un attimo.").font(.caption).foregroundStyle(.secondary)
-                        }
-                    }
                 } else {
                     ScrollView {
-                        VStack(alignment: .leading, spacing: 16) {
-                            SectionHeader(title: "I tuoi container", detail: "\(bottles.bottles.count)")
-                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 260, maximum: 380), spacing: 18)], spacing: 18) {
-                                ForEach(bottles.bottles) { bottle in
-                                    NavigationLink(value: bottle.id) { BottleRow(bottle: bottle) }
-                                        .buttonStyle(.plain)
-                                }
-                            }
-                            Text("Un container è un piccolo Windows: tieni insieme i giochi dello stesso launcher.")
-                                .font(.callout).foregroundStyle(.secondary)
-                                .padding(.top, 6)
+                        VStack(alignment: .leading, spacing: 36) {
+                            if bottles.bottles.isEmpty { emptyIntro } else { myContainers }
+                            guided
                         }
                         .padding(28)
                     }
@@ -53,14 +34,109 @@ struct BottlesView: View {
             .toolbar {
                 ToolbarSpacer(.flexible)
                 ToolbarItem(placement: .primaryAction) {
-                    Button("Nuovo container", systemImage: "plus") { showNew = true }
-                        .disabled(engines.engines.isEmpty || !settings.containerPlaces.contains(where: \.isAvailable))
+                    Button("Nuovo container", systemImage: "plus") { newContainer = NewContainerRequest(launcher: nil) }
+                        .disabled(!canCreate)
                 }
             }
         }
-        .sheet(isPresented: $showNew) {
-            NewBottleSheet { created in if let created { path = [created.id] } }
+        .sheet(item: $newContainer) { request in
+            NewBottleSheet(preset: request.launcher) { created in if let created { path = [created.id] } }
         }
+    }
+
+    private var myContainers: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            SectionHeader(title: "I tuoi container", detail: "\(bottles.bottles.count)")
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 260, maximum: 380), spacing: 18)], spacing: 18) {
+                ForEach(bottles.bottles) { bottle in
+                    NavigationLink(value: bottle.id) { BottleRow(bottle: bottle) }
+                        .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private var emptyIntro: some View {
+        HStack(spacing: 18) {
+            GlyphTile(systemImage: "shippingbox.fill", size: 64)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Nessun container").font(.title2.weight(.bold))
+                Text("Un container è un piccolo Windows dove installare un launcher e i suoi giochi. Scegline uno qui sotto e penso io al resto, oppure creane uno vuoto con +.")
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if engines.engines.isEmpty {
+                    Label("Sto preparando i componenti Windows: un attimo.", systemImage: "hourglass")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .rmgCard(padding: 22)
+    }
+
+    /// Launcher installabili con un clic: container, setup ufficiale, installazione e «Avvia».
+    private var guided: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) {
+                SectionHeader(title: "Configurazione guidata")
+                Text("Scegli un launcher: creo il container, scarico il setup dal sito ufficiale e lo installo con le impostazioni giuste. Poi «Avvia» lo apre direttamente.")
+                    .font(.callout).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 230, maximum: 340), spacing: 14)], spacing: 14) {
+                ForEach(Launchers.all) { launcher in
+                    LauncherCard(launcher: launcher,
+                                 installedIn: bottles.bottles.first { $0.launcher?.launcher.id == launcher.id }) {
+                        newContainer = NewContainerRequest(launcher: launcher)
+                    }
+                }
+            }
+            .disabled(!canCreate)
+        }
+    }
+}
+
+struct NewContainerRequest: Identifiable {
+    let id = UUID()
+    let launcher: Launcher?
+}
+
+/// Scheda di un launcher nella configurazione guidata.
+private struct LauncherCard: View {
+    let launcher: Launcher
+    let installedIn: Bottle?
+    let action: () -> Void
+    @Environment(\.isEnabled) private var enabled
+    @ViewState private var hover = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                LauncherIcon(launcher: launcher, size: 46)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(launcher.name).font(.headline)
+                    Text(installedIn.map { "Installato in «\($0.name)»" } ?? launcher.summary)
+                        .font(.caption).foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: installedIn == nil ? "arrow.down.circle.fill" : "checkmark.circle.fill")
+                    .font(.title2)
+                    .foregroundStyle(installedIn == nil ? Color.rmgPurple : .green)
+                    .symbolRenderingMode(.hierarchical)
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(.rect(cornerRadius: 20))
+            .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 20, style: .continuous))
+            .opacity(enabled ? 1 : 0.5)
+            .scaleEffect(hover && enabled ? 1.015 : 1)
+            .animation(.spring(duration: 0.3), value: hover)
+        }
+        .buttonStyle(.plain)
+        .onHover { hover = $0 }
+        .help(installedIn == nil ? "Crea un container e installa \(launcher.name)" : "Installa \(launcher.name) in un altro container")
+        .accessibilityLabel(launcher.name)
     }
 }
 
@@ -70,17 +146,19 @@ struct BottleRow: View {
     @Environment(WineRunner.self) private var runner
     @Environment(LibraryStore.self) private var library
     @Environment(BottleStore.self) private var bottles
+    @Environment(EngineStore.self) private var engines
     @Environment(AppSettings.self) private var settings
     @ViewState private var hover = false
+    @ViewState private var errorText: String?
 
     var body: some View {
         let games = library.games.filter { $0.bottleID == bottle.id }.count
         HStack(spacing: 14) {
-            GlyphTile(systemImage: "shippingbox.fill", size: 52)
+            ContainerIcon(bottle: bottle, size: 52)
             VStack(alignment: .leading, spacing: 3) {
                 Text(bottle.name).font(.title3.weight(.semibold)).lineLimit(1)
                 Text(games == 1 ? "1 gioco" : "\(games) giochi").font(.callout).foregroundStyle(.secondary)
-                Text("\(bottle.file.windows.title) · \(bottle.file.settings.renderer.title)")
+                Text([bottle.launcher?.launcher.name, bottle.file.windows.title].compactMap { $0 }.joined(separator: " · "))
                     .font(.caption).foregroundStyle(.tertiary).lineLimit(1)
                 if settings.containerPlaces.count > 1, let place = settings.place(of: bottle) {
                     Label(place.title, systemImage: place.volume?.isInternal == false ? "externaldrive" : "laptopcomputer")
@@ -92,6 +170,19 @@ struct BottleRow: View {
                 StatusBadge(text: "In esecuzione", color: .green)
             } else if !bottles.isAvailable(bottle) {
                 StatusBadge(text: "Disco non collegato", color: .orange)
+            } else if let installed = bottle.launcher, let engine = engines.engine(bottle.file.engine) {
+                Button {
+                    Task {
+                        do { try await runner.startLauncher(installed, in: bottle, engine: engine) }
+                        catch { errorText = error.localizedDescription }
+                    }
+                } label: {
+                    Image(systemName: "play.fill").font(.body.weight(.semibold)).frame(width: 18, height: 18)
+                }
+                .buttonStyle(.glassProminent)
+                .buttonBorderShape(.circle)
+                .help("Avvia \(installed.launcher.name)")
+                .accessibilityLabel("Avvia \(installed.launcher.name)")
             } else {
                 Image(systemName: "chevron.right").foregroundStyle(.tertiary)
             }
@@ -102,81 +193,214 @@ struct BottleRow: View {
         .scaleEffect(hover ? 1.015 : 1)
         .animation(.spring(duration: 0.3), value: hover)
         .onHover { hover = $0 }
+        .alert("Errore", isPresented: Binding(get: { errorText != nil }, set: { if !$0 { errorText = nil } })) {
+            Button("OK") { errorText = nil }
+        } message: { Text(errorText ?? "") }
     }
 }
 
 // MARK: - Nuovo container
 
+/// Nuovo container: vuoto oppure con un launcher, che RMG scarica e installa da solo.
 struct NewBottleSheet: View {
+    var preset: Launcher?
     var onDone: (Bottle?) -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(BottleStore.self) private var bottles
     @Environment(EngineStore.self) private var engines
     @Environment(AppSettings.self) private var settings
     @Environment(WineRunner.self) private var runner
+    @ViewState private var kind: Launcher?
     @ViewState private var name = ""
+    @ViewState private var nameEdited = false
     @ViewState private var windows = WindowsVersion.win10
     @ViewState private var placeID: String?
+    @ViewState private var install = LauncherInstall()
+    @ViewState private var didAppear = false
 
     var body: some View {
-        let places = settings.containerPlaces.filter(\.isAvailable)
         VStack(alignment: .leading, spacing: 20) {
             HStack(spacing: 12) {
-                GlyphTile(systemImage: "plus", size: 40)
-                Text("Nuovo container").font(.title2.weight(.bold))
+                Group {
+                    if let kind { LauncherIcon(launcher: kind, size: 40) } else { GlyphTile(systemImage: "plus", size: 40) }
+                }
+                .contentTransition(.opacity)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(kind.map { "Installa \($0.name)" } ?? "Nuovo container").font(.title2.weight(.bold))
+                    Text(kind == nil ? "Un Windows vuoto, in cui installare quello che vuoi." : "Container, download e installazione: penso a tutto io.")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
             }
-            if let creating = bottles.creatingName {
+            .animation(.smooth, value: kind)
+
+            if install.phase != .idle {
+                LauncherInstallProgress(install: install, onPickProgram: pickProgram)
+                    .rmgCard(padding: 18)
+                installButtons
+            } else if let creating = bottles.creatingName {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Creo «\(creating)»").font(.headline)
                     ProgressView { Text(bottles.createStep) }.progressViewStyle(.linear)
                 }
                 HStack {
                     Spacer()
-                    Button("Annulla creazione", role: .cancel) { bottles.cancelCreate() }
+                    Button("Annulla creazione", role: .cancel) { bottles.cancelCreate() }.buttonStyle(.soft)
                 }
             } else {
-                Form {
-                    TextField("Nome", text: $name, prompt: Text("es. il nome del launcher"))
-                    Picker("Windows", selection: $windows) {
-                        ForEach(WindowsVersion.allCases) { Text($0.title).tag($0) }
-                    }
-                    if places.count > 1 {
-                        Picker("Dove", selection: Binding(get: { placeID ?? places[0].id }, set: { placeID = $0 })) {
-                            ForEach(places) { p in
-                                Text("\(p.title) · \(p.volume.map { Paths.bytes($0.freeBytes) } ?? "?") liberi").tag(p.id)
-                            }
-                        }
-                    }
-                }
-                .formStyle(.grouped)
-                if let error = bottles.createError {
-                    Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red).font(.callout)
-                }
-                HStack {
-                    Spacer()
-                    Button("Annulla", role: .cancel) { dismiss() }
-                    Button("Crea", action: create)
-                        .buttonStyle(.glassProminent)
-                        .keyboardShortcut(.defaultAction)
-                        .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || engines.engines.isEmpty)
-                }
+                form
             }
         }
         .padding(24)
-        .frame(width: 460)
-        .interactiveDismissDisabled(bottles.creatingName != nil)
+        .frame(width: 600)
+        .interactiveDismissDisabled(bottles.creatingName != nil || install.phase == .downloading)
+        .onAppear {
+            guard !didAppear else { return }
+            didAppear = true
+            select(preset)
+        }
+        .onDisappear {
+            // Chiudendo il foglio si interrompe solo il download; un setup già aperto continua da solo.
+            if install.phase == .downloading || install.phase == .creating { install.cancel(bottles: bottles) }
+        }
+    }
+
+    private var form: some View {
+        let places = settings.containerPlaces.filter(\.isAvailable)
+        return VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Tipo").font(.headline)
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+                    typeTile(nil)
+                    ForEach(Launchers.all) { typeTile($0) }
+                }
+            }
+            Form {
+                TextField("Nome", text: Binding(get: { name }, set: { name = $0; nameEdited = true }),
+                          prompt: Text("es. il nome del launcher"))
+                Picker("Windows", selection: $windows) {
+                    ForEach(WindowsVersion.allCases) { Text($0.title).tag($0) }
+                }
+                if places.count > 1 {
+                    Picker("Dove", selection: Binding(get: { placeID ?? places[0].id }, set: { placeID = $0 })) {
+                        ForEach(places) { p in
+                            Text("\(p.title) · \(p.volume.map { Paths.bytes($0.freeBytes) } ?? "?") liberi").tag(p.id)
+                        }
+                    }
+                }
+            }
+            .formStyle(.grouped)
+            .padding(.horizontal, -20)
+            .scrollDisabled(true)
+            .fixedSize(horizontal: false, vertical: true)
+            if let kind {
+                Label("Scarico il setup ufficiale dal sito di \(kind.name) (\(kind.site)) e lo avvio. Tu segui l'installazione; alla fine «Avvia» apre \(kind.name).",
+                      systemImage: "checkmark.shield")
+                    .font(.callout).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let error = bottles.createError {
+                Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red).font(.callout)
+            }
+            HStack {
+                Spacer()
+                Button("Annulla", role: .cancel) { dismiss() }.buttonStyle(.soft)
+                Button(kind == nil ? "Crea" : "Crea e installa", action: create)
+                    .buttonStyle(.glassProminent)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || engines.engines.isEmpty)
+            }
+        }
+    }
+
+    private func typeTile(_ launcher: Launcher?) -> some View {
+        let selected = kind?.id == launcher?.id
+        return Button { select(launcher) } label: {
+            VStack(spacing: 6) {
+                if let launcher { LauncherIcon(launcher: launcher, size: 34) } else { GlyphTile(systemImage: "shippingbox.fill", size: 34) }
+                Text(launcher?.name ?? "Vuoto").font(.caption.weight(.medium)).lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, minHeight: 74)
+            .background {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(selected ? Color.rmgPurple.opacity(0.16) : Color.primary.opacity(0.05))
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(selected ? Color.rmgPurple : Color.primary.opacity(0.07), lineWidth: selected ? 2 : 1)
+            }
+            .contentShape(.rect(cornerRadius: 14))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(launcher?.name ?? "Container vuoto")
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    @ViewBuilder private var installButtons: some View {
+        let bottle = install.bottle.flatMap { bottles.bottle($0.id) }
+        HStack {
+            if install.phase == .creating || install.phase == .downloading {
+                Spacer()
+                Button("Annulla", role: .cancel) { install.cancel(bottles: bottles) }.buttonStyle(.soft)
+            } else if install.phase == .installing {
+                Text("Puoi chiudere: l'installazione continua e il container riconosce \(kind?.name ?? "il launcher") da solo.")
+                    .font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                Button("Chiudi") { finish(bottle) }.buttonStyle(.soft)
+            } else {
+                Spacer()
+                if bottle != nil { Button("Apri il container") { finish(bottle) }.buttonStyle(.soft) }
+                else { Button("Chiudi") { dismiss() }.buttonStyle(.soft) }
+                if install.phase == .done, let bottle, let installed = bottle.launcher, let engine = engines.engine(bottle.file.engine) {
+                    Button("Avvia \(installed.launcher.name)", systemImage: "play.fill") {
+                        Task { try? await runner.startLauncher(installed, in: bottle, engine: engine) }
+                        finish(bottle)
+                    }
+                    .buttonStyle(.glassProminent)
+                    .keyboardShortcut(.defaultAction)
+                }
+            }
+        }
+        .controlSize(.large)
+    }
+
+    private func select(_ launcher: Launcher?) {
+        kind = launcher
+        if !nameEdited || name.isEmpty {
+            name = launcher?.name ?? ""
+            nameEdited = false
+        }
+    }
+
+    private func finish(_ bottle: Bottle?) {
+        dismiss()
+        onDone(bottle)
     }
 
     private func create() {
         guard let engine = engines.engine(settings.defaultEngine) else { return }
         let place = settings.containerPlaces.first { $0.id == placeID && $0.isAvailable }
-        bottles.create(name: name.trimmingCharacters(in: .whitespaces), engine: engine, windows: windows,
-                       settings: settings, runner: runner, in: place) { created in
-            if let created {
-                dismiss()
-                onDone(created)
-            }
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        if let kind {
+            install.start(kind, name: trimmed, windows: windows, place: place, engine: engine,
+                          settings: settings, bottles: bottles, runner: runner)
+            return
         }
+        bottles.create(name: trimmed, engine: engine, windows: windows, settings: settings, runner: runner, in: place) { created in
+            if let created { finish(created) }
+        }
+    }
+
+    /// Il setup ha messo il launcher in un posto insolito: lo sceglie l'utente e diventa il programma di «Avvia».
+    private func pickProgram() {
+        guard let bottle = install.bottle else { return }
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [UTType(filenameExtension: "exe")].compactMap { $0 }
+        panel.directoryURL = bottle.driveC
+        panel.prompt = "Scegli"
+        panel.message = "Scegli il programma di \(kind?.name ?? "launcher") in «\(bottle.name)»."
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        bottles.remember(url, in: bottle)
+        finish(bottles.bottle(bottle.id))
     }
 }
 
@@ -200,6 +424,7 @@ struct BottleDetailView: View {
     /// Letti dal disco in `.task`, non a ogni aggiornamento della vista.
     @ViewState private var logFiles: [URL] = []
     @ViewState private var setupFiles: [URL] = []
+    @ViewState private var installLauncher: Launcher?
 
     var body: some View {
         if let bottle = bottles.bottle(bottleID), !bottles.isAvailable(bottle) {
@@ -249,7 +474,9 @@ struct BottleDetailView: View {
         .task(id: "\(bottle.id)-\(runner.sessions.count)-\(runner.running.count)") {
             logFiles = Self.recentLogs(bottle)
             setupFiles = KeptSetups.list(for: bottle)
+            bottles.refreshLaunchers()
         }
+        .sheet(item: $installLauncher) { InstallLauncherSheet(bottle: bottle, launcher: $0) }
         .alert("Spostare «\(bottle.name)» nel Cestino?", isPresented: $confirmDelete) {
             Button("Sposta nel Cestino", role: .destructive) { delete(bottle, engine: engine) }
             Button("Annulla", role: .cancel) {}
@@ -281,7 +508,7 @@ struct BottleDetailView: View {
         let place = settings.place(of: bottle)
         return VStack(alignment: .leading, spacing: 20) {
             HStack(alignment: .center, spacing: 18) {
-                GlyphTile(systemImage: "shippingbox.fill", size: 76)
+                ContainerIcon(bottle: bottle, size: 76)
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 10) {
                         Text(bottle.name).font(.largeTitle.weight(.bold)).lineLimit(1)
@@ -382,34 +609,54 @@ struct BottleDetailView: View {
         }
     }
 
-    /// «Avvia»: rilancia l'ultimo programma; la freccia mostra gli altri recenti e permette di sceglierne uno nuovo.
+    /// «Avvia»: apre il launcher del container, altrimenti rilancia l'ultimo programma.
+    /// La freccia mostra gli altri programmi recenti, permette di sceglierne uno nuovo o di installare un launcher.
     private func runMenu(_ bottle: Bottle, engine: Engine?) -> some View {
-        let recent = bottle.recentPrograms
+        let launcher = bottle.launcher
+        let recent = bottle.recentPrograms.filter { $0.standardizedFileURL != launcher?.program.standardizedFileURL }
         return HStack(spacing: 6) {
             Button {
-                if let last = recent.first { run(last, bottle: bottle, engine: engine) } else { pickAndRun(bottle, engine: engine) }
+                if let launcher { start(launcher, bottle: bottle, engine: engine) }
+                else if let last = recent.first { run(last, bottle: bottle, engine: engine) }
+                else { pickAndRun(bottle, engine: engine) }
             } label: {
-                Label(recent.first.map { "Avvia \($0.deletingPathExtension().lastPathComponent)" } ?? "Esegui un programma…",
+                Label(launcher.map { "Avvia \($0.launcher.name)" }
+                        ?? recent.first.map { "Avvia \($0.deletingPathExtension().lastPathComponent)" }
+                        ?? "Esegui un programma…",
                       systemImage: "play.fill")
                     .lineLimit(1)
                     .fixedSize()
             }
-            .help(recent.first.map { "Avvia \($0.lastPathComponent)" } ?? "Scegli un programma Windows da eseguire.")
+            .help(launcher.map { "Apri \($0.launcher.name)" } ?? recent.first.map { "Avvia \($0.lastPathComponent)" } ?? "Scegli un programma Windows da eseguire.")
             Menu {
                 ForEach(recent, id: \.self) { url in
                     Button(url.deletingPathExtension().lastPathComponent, systemImage: "app") { run(url, bottle: bottle, engine: engine) }
                 }
                 if !recent.isEmpty { Divider() }
                 Button("Scegli un programma…", systemImage: "folder") { pickAndRun(bottle, engine: engine) }
+                if launcher == nil {
+                    Menu("Installa un launcher", systemImage: "arrow.down.circle") {
+                        ForEach(Launchers.all) { l in Button(l.name) { installLauncher = l } }
+                    }
+                }
             } label: {
                 Image(systemName: "chevron.down")
             }
             .menuIndicator(.hidden)
             .help("Altri programmi")
+            .accessibilityLabel("Altri programmi")
         }
         .buttonStyle(.glassProminent)
         .menuStyle(.button)
         .disabled(engine == nil)
+    }
+
+    private func start(_ launcher: InstalledLauncher, bottle: Bottle, engine: Engine?) {
+        guard let engine else { return }
+        Task {
+            do { try await runner.startLauncher(launcher, in: bottle, engine: engine) }
+            catch { errorText = error.localizedDescription }
+        }
     }
 
     private func tool(_ title: String, _ icon: String, _ name: String, _ bottle: Bottle, _ engine: Engine?) -> some View {
@@ -559,6 +806,62 @@ struct BottleDetailView: View {
 }
 
 // MARK: - Sposta container
+
+/// Installa un launcher in un container che esiste già (scaricando il setup ufficiale).
+struct InstallLauncherSheet: View {
+    let bottle: Bottle
+    let launcher: Launcher
+    @Environment(\.dismiss) private var dismiss
+    @Environment(BottleStore.self) private var bottles
+    @Environment(EngineStore.self) private var engines
+    @Environment(AppSettings.self) private var settings
+    @Environment(WineRunner.self) private var runner
+    @ViewState private var install = LauncherInstall()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            HStack(spacing: 12) {
+                LauncherIcon(launcher: launcher, size: 40)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Installa \(launcher.name)").font(.title2.weight(.bold))
+                    Text("Nel container «\(bottle.name)»").font(.callout).foregroundStyle(.secondary)
+                }
+            }
+            if install.phase == .idle {
+                Text("Scarico il setup ufficiale dal sito di \(launcher.name) (\(launcher.site)) e lo avvio. Tu segui l'installazione; alla fine «Avvia» apre \(launcher.name).")
+                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            } else {
+                LauncherInstallProgress(install: install).rmgCard(padding: 18)
+            }
+            HStack {
+                Spacer()
+                switch install.phase {
+                case .idle:
+                    Button("Annulla", role: .cancel) { dismiss() }.buttonStyle(.soft)
+                    Button("Scarica e installa") {
+                        guard let engine = engines.engine(bottle.file.engine) else { return }
+                        install.install(launcher, into: bottle, engine: engine, settings: settings, bottles: bottles, runner: runner)
+                    }
+                    .buttonStyle(.glassProminent)
+                    .keyboardShortcut(.defaultAction)
+                case .downloading:
+                    Button("Annulla", role: .cancel) { install.cancel(bottles: bottles) }.buttonStyle(.soft)
+                default:
+                    if install.phase == .done {
+                        Button("Fatto") { dismiss() }.buttonStyle(.glassProminent).keyboardShortcut(.defaultAction)
+                    } else {
+                        Button("Chiudi") { dismiss() }.buttonStyle(.soft)
+                    }
+                }
+            }
+            .controlSize(.large)
+        }
+        .padding(24)
+        .frame(width: 520)
+        .interactiveDismissDisabled(install.phase == .downloading)
+        .onDisappear { if install.phase == .downloading { install.cancel(bottles: bottles) } }
+    }
+}
 
 /// Sposta un container in un altro posto. Su un altro disco copia, verifica e chiede prima di mettere l'originale nel Cestino.
 struct MoveContainerSheet: View {

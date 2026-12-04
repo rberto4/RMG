@@ -20,7 +20,9 @@ La grafica traduce DirectX in Metal. Si sceglie in «Grafica» nelle impostazion
 Una combinazione che funziona spesso: **container su DXVK** (così il launcher parte) e **gioco su D3DMetal** con le impostazioni personalizzate. Il gioco avviato dalla sua scheda usa la sua grafica anche se passa dal launcher.
 
 ## Installare un launcher o un gioco
-Usa «Aggiungi gioco» → «Installa da un setup», oppure Container → «Esegui un programma…».
+Il modo più semplice è **Container → Configurazione guidata**: scegli il launcher (Steam, Epic Games, GOG Galaxy, EA app, Ubisoft Connect, Battle.net, Rockstar Games, Amazon Games) e RMG crea il container, scarica il setup dal sito ufficiale e lo avvia. Tu segui l'installazione; alla fine «Avvia» apre direttamente il launcher. Si può fare anche dal pulsante + scegliendo il tipo di container, o in un container esistente dalla freccia accanto ad «Avvia» → «Installa un launcher». Origin non esiste più: al suo posto c'è l'EA app.
+
+Per gli altri programmi usa «Aggiungi gioco» → «Installa da un setup», oppure Container → «Esegui un programma…».
 - Gli installer partono sempre con DXVK, anche se il container è su D3DMetal. Finita l'installazione il container resta com'era.
 - RMG conserva una copia dei setup (fino a 2 GB) per poterli rilanciare con «Reinstalla».
 - La prima finestra di alcuni launcher resta nera per qualche secondo: aspetta prima di chiuderla.

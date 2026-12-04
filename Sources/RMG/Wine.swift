@@ -256,6 +256,12 @@ final class WineRunner {
     @discardableResult
     func runFile(_ file: URL, in bottle: Bottle, engine: Engine, arguments: [String] = [],
                  forceInstaller: Bool = false) async throws -> RunPlan {
+        try await startFile(file, in: bottle, engine: engine, arguments: arguments, forceInstaller: forceInstaller).plan
+    }
+
+    /// Come `runFile`, ma restituisce anche la sessione, per aspettare la fine (installazione guidata).
+    func startFile(_ file: URL, in bottle: Bottle, engine: Engine, arguments: [String] = [],
+                   forceInstaller: Bool = false) async throws -> (plan: RunPlan, session: Session) {
         let plan = Compatibility.plan(for: file, base: bottle.file.settings, forceInstaller: forceInstaller)
         if plan.isInstaller {
             let folder = KeptSetups.dir(for: bottle)
@@ -267,9 +273,9 @@ final class WineRunner {
         case "bat", "cmd": args = ["cmd", "/c", file.path] + arguments
         default: args = [file.path] + arguments
         }
-        try await launch(args, title: file.deletingPathExtension().lastPathComponent, in: bottle, engine: engine,
-                         settings: plan.settings, cwd: file.deletingLastPathComponent())
-        return plan
+        let session = try await launch(args, title: file.deletingPathExtension().lastPathComponent, in: bottle, engine: engine,
+                                       settings: plan.settings, cwd: file.deletingLastPathComponent())
+        return (plan, session)
     }
 
     /// Riesegue un setup conservato (per esempio un launcher rotto dopo un aggiornamento).

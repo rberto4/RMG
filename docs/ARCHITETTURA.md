@@ -9,7 +9,7 @@ Note tecniche per chi sviluppa RMG. Per l'uso dell'app vedi il [README](../READM
 3. **Nessuna configurazione manuale** per l'utente.
 4. **Interfaccia in italiano**. Nei testi per l'utente non si nominano il motore, Sikarugir o Wine. Le bottiglie si chiamano «container» e le opzioni tecniche stanno sotto «Avanzate».
 5. **Mai cancellare file dell'utente** (container, giochi, motori) senza una conferma esplicita nell'interfaccia. Quello che si elimina finisce nel Cestino.
-6. **Niente preset per singoli giochi**: solo regole generiche, più i consigli nella Guida.
+6. **Niente preset per singoli giochi**: solo regole generiche, più i consigli nella Guida. Fanno eccezione i **launcher** (Steam, Epic…), che hanno un profilo in `Launchers.swift`: sono pochi, stabili e non dipendono dai giochi.
 
 ## Compilare
 
@@ -30,6 +30,7 @@ Con i soli Command Line Tools la macro `@State` di macOS 27 non è disponibile. 
 | File | Contenuto |
 |---|---|
 | `RMGApp.swift` | `@main`, barra laterale, `AppNavigation` (sezione visibile, presentazione), menu Aiuto, controllo di Rosetta |
+| `Launchers.swift` / `ExeIcon.swift` | Configurazione guidata dei launcher: catalogo, download del setup ufficiale, installazione, riconoscimento nel C:, icone originali lette dagli .exe |
 | `Onboarding.swift` | Presentazione del primo avvio: benvenuto, preparazione del Mac, container, primo container, primi passi |
 | `Theme.swift` | Viola indaco, sfondo con bagliori, pulsante `.soft`, schede (`rmgCard`, `CardRow`, `ActionTile`, `InfoPill`), `SectionHeader`, `GlyphTile`, `SidebarRow` |
 | `Engines.swift` / `EnginesView.swift` | Import dei motori da Sikarugir, renderer, aggiornamento di D3DMetal |
@@ -97,6 +98,19 @@ Sono uguali per tutti i giochi e stanno in `Compatibility.swift` e `Diagnostics.
 - **Installer**: i file `.msi` e quelli con «setup» o «install» nel nome girano con DXVK, perché molti usano Direct3D 10. Il container non viene modificato. RMG conserva una copia dei setup fino a 2 GB, per «Reinstalla».
 - **Diagnosi**: se un programma si chiude entro 20 secondi, RMG legge il log. Quando l'errore indica chiaramente il renderer sbagliato (Direct3D 10 con D3DMetal, DirectX 12 con DXVK/DXMT), propone di cambiarlo.
 - **Anti-cheat**: riconosciuti dai loro file nella cartella del gioco (BattlEye, Easy Anti-Cheat, Vanguard, Ricochet, EA Javelin…), non dal nome del gioco.
+
+## Configurazione guidata dei launcher
+
+`Launchers.all` descrive ogni launcher: setup ufficiale, server da cui può arrivare, dove finisce l'eseguibile nel C:, argomenti e grafica con cui gira il launcher. Il flusso (`LauncherInstall`):
+
+1. crea il container (Windows 10, grafica D3DMetal per i giochi) e salva `launcher` in `bottle.json`;
+2. scarica il setup in `Installers/<id container>/`, così compare anche in «Setup conservati». Il download accetta solo HTTPS, solo i server del launcher dopo i redirect, al massimo 1,5 GB, e solo file che iniziano come un `.exe` («MZ») o un `.msi`;
+3. avvia il setup (con DXVK, come tutti gli installer) e aspetta che si chiuda;
+4. cerca l'eseguibile nei percorsi noti. Se non c'è, l'utente può ricontrollare o sceglierlo a mano.
+
+Il riconoscimento (`Launchers.installed`) controlla solo l'esistenza di pochi file, quindi gira a ogni lettura dei container: anche i container creati a mano riconoscono il launcher installato. «Avvia» apre il launcher con la sua grafica (`renderer` del profilo: DXVK per i launcher con interfaccia web, che spesso usano Direct3D 10; Steam usa quella del container). I giochi aggiunti alla libreria usano la grafica del container o la propria.
+
+Icone: `LauncherArt` legge l'icona originale dal `.exe` del launcher installato (`ExeIcon`: risorse PE → RT_GROUP_ICON → `.ico`) e la salva in `Cache/Launchers/<id>.png`. I loghi non stanno nel repository perché sono marchi dei rispettivi proprietari; finché un launcher non è installato si vede un riquadro con i suoi colori e la sigla.
 
 ## Guida
 

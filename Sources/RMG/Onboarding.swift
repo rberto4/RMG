@@ -16,6 +16,8 @@ struct OnboardingView: View {
 
     @ViewState private var page = Page.welcome
     @ViewState private var created: Bottle?
+    /// Installazione guidata del launcher: vive qui, così sopravvive al cambio di pagina.
+    @ViewState private var install = LauncherInstall()
 
     var body: some View {
         VStack(spacing: 0) {
@@ -25,8 +27,8 @@ struct OnboardingView: View {
                 case .welcome: WelcomePage()
                 case .mac: PrepareMacPage()
                 case .container: ContainerExplainedPage()
-                case .create: CreateContainerPage(created: $created)
-                case .ready: ReadyPage(container: created ?? bottles.bottles.first, finish: finish)
+                case .create: CreateContainerPage(created: $created, install: install)
+                case .ready: ReadyPage(container: (created ?? bottles.bottles.first).flatMap { bottles.bottle($0.id) }, finish: finish)
                 }
             }
             .id(page)
@@ -35,7 +37,7 @@ struct OnboardingView: View {
             .padding(.horizontal, 56)
             footer
         }
-        .frame(width: 780, height: 620)
+        .frame(width: 820, height: 660)
         .rmgBackground()
         .tint(.rmgPurple)
         .interactiveDismissDisabled()
@@ -73,7 +75,7 @@ struct OnboardingView: View {
                 Button("Indietro") { go(-1) }
                     .buttonStyle(.soft)
                     .controlSize(.large)
-                    .disabled(bottles.creatingName != nil)
+                    .disabled(busy)
             }
             Spacer()
             primaryButton
@@ -92,7 +94,7 @@ struct OnboardingView: View {
             if created == nil {
                 Button("Più tardi") { go(1) }
                     .buttonStyle(.soft).controlSize(.large)
-                    .disabled(bottles.creatingName != nil)
+                    .disabled(busy)
             } else {
                 Button("Continua") { go(1) }
                     .buttonStyle(.glassProminent).controlSize(.large).keyboardShortcut(.defaultAction)
@@ -104,6 +106,11 @@ struct OnboardingView: View {
             Button("Continua") { go(1) }
                 .buttonStyle(.glassProminent).controlSize(.large).keyboardShortcut(.defaultAction)
         }
+    }
+
+    /// Creazione o download in corso: non si cambia pagina (l'installazione invece può continuare da sola).
+    private var busy: Bool {
+        bottles.creatingName != nil || install.phase == .creating || install.phase == .downloading
     }
 
     private func go(_ delta: Int) {
@@ -171,16 +178,21 @@ private struct WelcomePage: View {
                     .resizable()
                     .frame(width: 128, height: 128)
                     .shadow(color: Color.rmgPurple.opacity(0.45), radius: 30, y: 10)
+                    .background {
+                        Circle().fill(Color.rmgPurple.opacity(0.35)).frame(width: 220, height: 220).blur(radius: 60)
+                    }
             }
             VStack(alignment: .leading, spacing: 18) {
                 FeatureRow(icon: "square.grid.2x2.fill", title: "Una libreria per tutti i giochi",
                            text: "Copertine, tempo di gioco e un clic su Gioca, come in Apple Games.")
                 FeatureRow(icon: "shippingbox.fill", title: "Ogni launcher nel suo container",
-                           text: "Epic, Steam, Rockstar… ognuno nel suo spazio, senza pestarsi i piedi.")
+                           text: "Steam, Epic, GOG, EA… li installo io dal sito ufficiale, ognuno nel suo spazio.")
                 FeatureRow(icon: "wand.and.stars", title: "Niente da configurare",
                            text: "RMG sceglie la grafica giusta e, se un gioco si chiude, ti dice perché.")
             }
-            .frame(maxWidth: 480)
+            .padding(22)
+            .glassEffect(.regular, in: .rect(cornerRadius: 22))
+            .frame(maxWidth: 560)
             Spacer(minLength: 0)
         }
     }
@@ -336,7 +348,7 @@ private struct CheckRow<Trailing: View>: View {
 
 private struct ContainerExplainedPage: View {
     var body: some View {
-        VStack(spacing: 28) {
+        VStack(spacing: 24) {
             Spacer(minLength: 0)
             PageTitle(title: "Cos'è un container",
                       subtitle: "Un piccolo PC Windows dentro il Mac. Ci installi un launcher e i suoi giochi.") {
@@ -350,23 +362,30 @@ private struct ContainerExplainedPage: View {
                 FeatureRow(icon: "trash.fill", title: "Si elimina in sicurezza",
                            text: "Eliminare un container lo sposta nel Cestino, sempre dopo una conferma.")
             }
-            .frame(maxWidth: 520)
+            .padding(22)
+            .glassEffect(.regular, in: .rect(cornerRadius: 22))
+            .frame(maxWidth: 560)
             Spacer(minLength: 0)
         }
     }
 }
 
-/// Tre container finti in fila, con il Mac sullo sfondo.
+/// Tre container in fila, con il Mac attorno.
 private struct ContainerIllustration: View {
     @ViewState private var appeared = false
 
     var body: some View {
-        HStack(spacing: 14) {
-            card("Epic Games", games: 3, delay: 0)
-            card("Steam", games: 5, delay: 0.08)
-            card("Rockstar", games: 2, delay: 0.16)
+        VStack(spacing: 10) {
+            Label("Il tuo Mac", systemImage: "apple.logo")
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(.secondary)
+            HStack(spacing: 14) {
+                ForEach(Array(["steam", "epic", "rockstar"].enumerated()), id: \.element) { i, id in
+                    if let l = Launchers.launcher(id) { card(l, games: [5, 3, 2][i], delay: Double(i) * 0.08) }
+                }
+            }
         }
-        .padding(16)
+        .padding(14)
         .background {
             RoundedRectangle(cornerRadius: 26, style: .continuous)
                 .fill(Color.rmgPurple.opacity(0.08))
@@ -375,30 +394,16 @@ private struct ContainerIllustration: View {
                         .strokeBorder(Color.rmgPurple.opacity(0.25), style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
                 }
         }
-        .overlay(alignment: .topLeading) {
-            Label("Il tuo Mac", systemImage: "apple.logo")
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 8).padding(.vertical, 3)
-                .glassEffect(.regular, in: .capsule)
-                .offset(x: 16, y: -10)
-        }
         .onAppear { appeared = true }
     }
 
-    private func card(_ name: String, games: Int, delay: Double) -> some View {
-        VStack(spacing: 8) {
-            GlyphTile(systemImage: "shippingbox.fill", size: 40)
-            Text(name).font(.callout.weight(.semibold))
-            HStack(spacing: 3) {
-                ForEach(0..<min(games, 3), id: \.self) { _ in
-                    Image(systemName: "gamecontroller.fill").font(.caption2)
-                }
-            }
-            .foregroundStyle(Color.rmgPurple)
-            Text("Windows · \(games) giochi").font(.caption2).foregroundStyle(.secondary)
+    private func card(_ launcher: Launcher, games: Int, delay: Double) -> some View {
+        VStack(spacing: 7) {
+            LauncherIcon(launcher: launcher, size: 38)
+            Text(launcher.name).font(.callout.weight(.semibold)).lineLimit(1)
+            Text("\(games) giochi").font(.caption2).foregroundStyle(.secondary)
         }
-        .frame(width: 128, height: 128)
+        .frame(width: 120, height: 108)
         .glassEffect(.regular, in: .rect(cornerRadius: 18))
         .scaleEffect(appeared ? 1 : 0.85)
         .opacity(appeared ? 1 : 0)
@@ -408,77 +413,112 @@ private struct ContainerIllustration: View {
 
 // MARK: - 4. Crea il primo container
 
+/// Si sceglie un launcher (che RMG scarica e installa) oppure un container vuoto con un nome.
 private struct CreateContainerPage: View {
     @Binding var created: Bottle?
+    let install: LauncherInstall
     @Environment(AppSettings.self) private var settings
     @Environment(EngineStore.self) private var engines
     @Environment(BottleStore.self) private var bottles
     @Environment(WineRunner.self) private var runner
+    @ViewState private var selected: Launcher?
+    @ViewState private var empty = false
     @ViewState private var name = ""
     @FocusState private var focused: Bool
 
-    private static let suggestions = ["Epic Games", "Steam", "GOG Galaxy", "Ubisoft Connect", "EA app", "Battle.net", "Rockstar Games"]
-
     var body: some View {
-        VStack(spacing: 26) {
+        VStack(spacing: 22) {
             Spacer(minLength: 0)
-            PageTitle(title: created == nil ? "Crea il tuo primo container" : "Container pronto",
-                      subtitle: created == nil
-                        ? "Chiamalo come il launcher che vuoi installare."
-                        : "Ora puoi installarci il launcher.") {
-                GlyphTile(systemImage: created == nil ? "plus" : "checkmark", size: 72)
-                    .contentTransition(.symbolEffect(.replace))
-            }
-            Group {
-                if let created {
-                    doneCard(created)
-                } else if let creating = bottles.creatingName {
-                    progressCard(creating)
-                } else {
-                    form
+            if install.phase != .idle, let launcher = install.launcher {
+                PageTitle(title: install.phase == .done ? "\(launcher.name) è pronto" : "Installo \(launcher.name)",
+                          subtitle: install.phase == .done
+                            ? "Lo trovi in Container: premi Avvia e accedi con il tuo account."
+                            : "Tu segui la finestra di installazione, al resto penso io.") {
+                    LauncherIcon(launcher: launcher, size: 72)
                 }
+                LauncherInstallProgress(install: install)
+                    .padding(20)
+                    .glassEffect(.regular, in: .rect(cornerRadius: 20))
+                    .frame(maxWidth: 520)
+            } else if let created {
+                PageTitle(title: "Container pronto", subtitle: "Ora puoi installarci il launcher.") {
+                    GlyphTile(systemImage: "checkmark", size: 72)
+                }
+                doneCard(created).frame(maxWidth: 520)
+            } else if let creating = bottles.creatingName {
+                PageTitle(title: "Creo il container", subtitle: "Un attimo: preparo un piccolo Windows.") {
+                    GlyphTile(systemImage: "shippingbox.fill", size: 72)
+                }
+                progressCard(creating).frame(maxWidth: 520)
+            } else {
+                PageTitle(title: "Quale launcher usi?",
+                          subtitle: "Scegline uno: creo il container, lo scarico dal sito ufficiale e lo installo.") {
+                    EmptyView()
+                }
+                chooser
             }
-            .frame(maxWidth: 520)
-            .transition(.blurReplace)
             Spacer(minLength: 0)
         }
+        .animation(.smooth, value: install.phase)
         .animation(.smooth, value: bottles.creatingName)
-        .animation(.smooth, value: created?.id)
-        .onAppear { focused = created == nil }
+        .onChange(of: install.bottle?.id) { if let b = install.bottle { created = b } }
     }
 
-    private var form: some View {
+    private var chooser: some View {
         VStack(spacing: 16) {
-            HStack(spacing: 10) {
-                Image(systemName: "shippingbox.fill").foregroundStyle(Color.rmgPurple)
-                TextField("Nome", text: $name, prompt: Text("es. Epic Games"))
-                    .textFieldStyle(.plain)
-                    .font(.title3)
-                    .focused($focused)
-                    .onSubmit(create)
-                Button("Crea", action: create)
-                    .buttonStyle(.glassProminent)
-                    .disabled(!canCreate)
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 16))
-
-            FlowLayout(spacing: 8) {
-                ForEach(Self.suggestions, id: \.self) { s in
-                    Button(s) { name = s }
-                        .buttonStyle(.soft)
-                        .controlSize(.small)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 10) {
+                ForEach(Launchers.all) { l in
+                    tile(selected: selected?.id == l.id && !empty, title: l.name) {
+                        LauncherIcon(launcher: l, size: 40)
+                    } action: {
+                        selected = l
+                        empty = false
+                    }
                 }
             }
+            .frame(maxWidth: 620)
+
+            if empty {
+                HStack(spacing: 10) {
+                    Image(systemName: "shippingbox.fill").foregroundStyle(Color.rmgPurple)
+                    TextField("Nome", text: $name, prompt: Text("Nome del container"))
+                        .textFieldStyle(.plain)
+                        .font(.title3)
+                        .focused($focused)
+                        .onSubmit(createEmpty)
+                    Button("Crea", action: createEmpty)
+                        .buttonStyle(.glassProminent)
+                        .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || !ready)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 16))
+                .frame(maxWidth: 520)
+            } else {
+                Button {
+                    guard let selected, let engine = engines.engine(settings.defaultEngine) else { return }
+                    install.start(selected, name: selected.name, windows: .win10, place: nil, engine: engine,
+                                  settings: settings, bottles: bottles, runner: runner)
+                } label: {
+                    Label(selected.map { "Installa \($0.name)" } ?? "Scegli un launcher", systemImage: "arrow.down.circle.fill")
+                        .frame(minWidth: 200)
+                }
+                .buttonStyle(.glassProminent)
+                .controlSize(.large)
+                .disabled(selected == nil || !ready)
+            }
+
+            Button(empty ? "Torna ai launcher" : "Nessuno di questi: crea un container vuoto") {
+                withAnimation(.smooth) { empty.toggle() }
+                focused = empty
+            }
+            .buttonStyle(.plain)
+            .font(.callout)
+            .foregroundStyle(Color.rmgPurple)
 
             if engines.engines.isEmpty {
                 Label(engines.importing != nil ? "Aspetto che i componenti Windows siano pronti…" : "Prima servono i componenti Windows (passo precedente).",
                       systemImage: "hourglass")
-                    .font(.callout).foregroundStyle(.secondary)
-            } else if !bottles.bottles.isEmpty {
-                Label("Hai già \(bottles.bottles.count == 1 ? "un container" : "\(bottles.bottles.count) container"): puoi crearne un altro o andare avanti.",
-                      systemImage: "info.circle")
                     .font(.callout).foregroundStyle(.secondary)
             }
             if let error = bottles.createError {
@@ -487,6 +527,31 @@ private struct CreateContainerPage: View {
             }
         }
     }
+
+    private func tile<Icon: View>(selected: Bool, title: String, @ViewBuilder icon: () -> Icon, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 8) {
+                icon()
+                Text(title).font(.callout.weight(.medium)).lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, minHeight: 92)
+            .background {
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(selected ? Color.rmgPurple.opacity(0.18) : Color.primary.opacity(0.05))
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(selected ? Color.rmgPurple : Color.primary.opacity(0.08), lineWidth: selected ? 2 : 1)
+            }
+            .contentShape(.rect(cornerRadius: 16))
+            .animation(.snappy, value: selected)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private var ready: Bool { !engines.engines.isEmpty && bottles.creatingName == nil }
 
     private func progressCard(_ creating: String) -> some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -506,7 +571,7 @@ private struct CreateContainerPage: View {
 
     private func doneCard(_ bottle: Bottle) -> some View {
         HStack(spacing: 14) {
-            GlyphTile(systemImage: "shippingbox.fill", size: 48)
+            ContainerIcon(bottle: bottle, size: 48)
             VStack(alignment: .leading, spacing: 2) {
                 Text(bottle.name).font(.title3.weight(.semibold))
                 Text("Windows pronto · lo trovi in Container").font(.callout).foregroundStyle(.secondary)
@@ -518,14 +583,10 @@ private struct CreateContainerPage: View {
         .glassEffect(.regular, in: .rect(cornerRadius: 20))
     }
 
-    private var canCreate: Bool {
-        !name.trimmingCharacters(in: .whitespaces).isEmpty && !engines.engines.isEmpty && bottles.creatingName == nil
-    }
-
-    private func create() {
-        guard canCreate, let engine = engines.engine(settings.defaultEngine) else { return }
-        bottles.create(name: name.trimmingCharacters(in: .whitespaces), engine: engine, windows: .win10,
-                       settings: settings, runner: runner) { bottle in
+    private func createEmpty() {
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty, ready, let engine = engines.engine(settings.defaultEngine) else { return }
+        bottles.create(name: trimmed, engine: engine, windows: .win10, settings: settings, runner: runner) { bottle in
             if let bottle { created = bottle }
         }
     }
@@ -547,6 +608,12 @@ private struct ReadyPage: View {
                 GlyphTile(systemImage: "sparkles", size: 72)
             }
             VStack(alignment: .leading, spacing: 0) {
+                if let container, let installed = container.launcher {
+                    step(1, "Apri \(installed.launcher.name)", "È installato in «\(container.name)»: accedi con il tuo account.") {
+                        Button("Avvia \(installed.launcher.name)", systemImage: "play.fill") { open(installed, in: container) }
+                            .buttonStyle(.glassProminent)
+                    }
+                } else {
                 step(1, "Installa il launcher",
                      container.map { "Scarica il setup dal sito del launcher e aprilo in «\($0.name)»." }
                         ?? "Crea un container in Container, poi aprici il setup del launcher.") {
@@ -554,6 +621,7 @@ private struct ReadyPage: View {
                         Button("Scegli il setup…") { pickSetup(container) }
                             .buttonStyle(.glassProminent)
                     }
+                }
                 }
                 Divider().padding(.leading, 52)
                 step(2, "Scarica i giochi", "Accedi al launcher e scarica i giochi come su un PC.") { EmptyView() }
@@ -590,6 +658,18 @@ private struct ReadyPage: View {
             trailing()
         }
         .padding(.vertical, 12)
+    }
+
+    private func open(_ installed: InstalledLauncher, in bottle: Bottle) {
+        guard let engine = engines.engine(bottle.file.engine) else { return }
+        Task {
+            do {
+                try await runner.startLauncher(installed, in: bottle, engine: engine)
+                finish(.bottles)
+            } catch {
+                self.error = error.localizedDescription
+            }
+        }
     }
 
     private func pickSetup(_ bottle: Bottle) {

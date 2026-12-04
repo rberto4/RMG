@@ -30,6 +30,7 @@ Funziona con i giochi installati dai launcher più diffusi (Epic Games Store, Ro
 
 - **Libreria in stile Apple Games**: grande immagine del gioco in primo piano, riga «Continua a giocare» e griglia di copertine. Copertine e sfondi arrivano da SteamGridDB, con una API key gratuita facoltativa.
 - **Container**: ogni container è un piccolo «PC Windows» isolato, in cui installare un launcher (Rockstar, Epic, Steam…) e i suoi giochi. Si creano con un nome e un clic.
+- **Configurazione guidata dei launcher**: Steam, Epic Games, GOG Galaxy, EA app, Ubisoft Connect, Battle.net, Rockstar e Amazon Games. RMG crea il container, scarica il setup dal sito ufficiale, lo installa e da lì in poi «Avvia» apre direttamente il launcher.
 - **Aggiungi un gioco**: si sceglie l'eseguibile e RMG lo mette in libreria con le impostazioni giuste per il container.
 - **Esegui**: rilancia l'ultimo programma usato nel container e tiene a portata di mano i 6 più recenti.
 - **Grafica a scelta, senza configurare nulla**:
