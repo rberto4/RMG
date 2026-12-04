@@ -113,8 +113,65 @@ nonisolated struct SettingsFile: Codable, Sendable {
     var slowDiskWarned: [String]?
     /// Presentazione del primo avvio completata (o saltata).
     var onboardingDone: Bool?
+    /// Altri dischi (o cartelle) dove tenere dei container, oltre alla Libreria RMG.
+    var extraLocations: [StorageLocation]?
 
     static let standard = SettingsFile(libraryPath: Paths.defaultLibrary.path)
+}
+
+/// Una cartella su un disco, ritrovabile anche se il disco viene montato con un altro nome (tramite UUID del volume).
+nonisolated struct StorageLocation: Codable, Hashable, Sendable {
+    var path: String
+    var volumeUUID: String?
+    var pathInVolume: String?
+
+    init(_ url: URL) {
+        path = url.standardizedFileURL.path
+        if let vol = VolumeInfo.of(url) {
+            volumeUUID = vol.uuid
+            let mount = vol.mountPoint.standardizedFileURL.path
+            pathInVolume = path.hasPrefix(mount) ? String(path.dropFirst(mount.count).trimmingPrefix("/")) : nil
+        }
+    }
+
+    /// La cartella se il disco è collegato, altrimenti nil.
+    var resolved: URL? {
+        let url = URL(filePath: path, directoryHint: .isDirectory)
+        if Paths.exists(url) { return url }
+        if let volumeUUID, let pathInVolume, let mount = VolumeInfo.mounted(uuid: volumeUUID) {
+            let moved = mount.appending(path: pathInVolume, directoryHint: .isDirectory)
+            if Paths.exists(moved) { return moved }
+        }
+        return nil
+    }
+}
+
+/// Un posto dove stanno dei container: la Libreria RMG oppure un disco aggiunto in Impostazioni.
+nonisolated struct ContainerPlace: Identifiable, Hashable, Sendable {
+    /// "main" per la Libreria RMG, altrimenti il percorso salvato.
+    var id: String
+    var isMain: Bool
+    /// Percorso salvato (anche se il disco non è collegato).
+    var storedPath: String
+    /// Cartella `Bottles` se il disco è collegato.
+    var bottlesDir: URL?
+    var volume: VolumeInfo?
+
+    var isAvailable: Bool { bottlesDir != nil }
+    /// Nome per l'interfaccia: il nome del disco.
+    var title: String {
+        if let volume { return volume.isInternal ? "Questo Mac" : volume.name }
+        return URL(filePath: storedPath).lastPathComponent
+    }
+
+    static func == (a: ContainerPlace, b: ContainerPlace) -> Bool { a.id == b.id && a.storedPath == b.storedPath && a.bottlesDir == b.bottlesDir }
+    func hash(into h: inout Hasher) { h.combine(id) }
+
+    func contains(_ folder: URL) -> Bool {
+        let f = folder.standardizedFileURL.path
+        if let dir = bottlesDir, f.hasPrefix(dir.standardizedFileURL.path + "/") { return true }
+        return f.hasPrefix(storedPath + "/")
+    }
 }
 
 @Observable
@@ -146,6 +203,41 @@ final class AppSettings {
     var steamGridDBKey: String {
         get { file.steamGridDBKey ?? "" }
         set { file.steamGridDBKey = newValue.trimmingCharacters(in: .whitespacesAndNewlines); save() }
+    }
+
+    /// Tutti i posti dei container: prima la Libreria RMG, poi i dischi aggiunti.
+    var containerPlaces: [ContainerPlace] {
+        var places = [ContainerPlace(id: "main", isMain: true, storedPath: libraryURL.standardizedFileURL.path,
+                                     bottlesDir: bottlesDir, volume: libraryRoot.flatMap(VolumeInfo.of))]
+        for loc in file.extraLocations ?? [] {
+            let root = loc.resolved
+            places.append(ContainerPlace(id: loc.path, isMain: false, storedPath: loc.path,
+                                         bottlesDir: root?.appending(path: "Bottles", directoryHint: .isDirectory),
+                                         volume: root.flatMap(VolumeInfo.of)))
+        }
+        return places
+    }
+
+    func place(of bottle: Bottle) -> ContainerPlace? {
+        containerPlaces.first { $0.contains(bottle.folder) }
+    }
+
+    /// Aggiunge un disco per i container. Restituisce un messaggio se non va bene.
+    func addContainerLocation(_ url: URL) -> String? {
+        guard let vol = VolumeInfo.of(url) else { return "Non riesco a leggere questo disco." }
+        if containerPlaces.contains(where: { $0.volume?.uuid != nil && $0.volume?.uuid == vol.uuid }) {
+            return "Su «\(vol.name)» c'è già una cartella per i container."
+        }
+        Paths.ensure(url.appending(path: "Bottles"))
+        file.extraLocations = (file.extraLocations ?? []) + [StorageLocation(url)]
+        save()
+        return nil
+    }
+
+    /// Dimentica un disco aggiunto. Non cancella niente: i file restano dove sono.
+    func removeContainerLocation(_ id: String) {
+        file.extraLocations = (file.extraLocations ?? []).filter { $0.path != id }
+        save()
     }
 
     var onboardingDone: Bool {

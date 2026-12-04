@@ -62,5 +62,12 @@ Se il gioco permette di scegliere fra **DirectX 12** e **Vulkan**, scegli Direct
 - «Mostra FPS» mostra FPS e uso della GPU: utile per capire se il collo di bottiglia è la grafica.
 - «Modalità Retina» dà più nitidezza ma pesa molto: lasciala spenta per i giochi pesanti.
 
+## Container su dischi diversi
+Puoi tenere alcuni container sul Mac e altri su un SSD esterno.
+- In Impostazioni → «Altri posti per i container» aggiungi l'altro disco (APFS), oppure «Usa anche questo Mac».
+- Apri un container e scegli **Sposta su…**. RMG copia il container, controlla la copia e solo dopo ti chiede se mettere l'originale nel Cestino. I giochi restano in libreria.
+- Con un disco scollegato, i suoi container e i suoi giochi restano visibili come «Disco non collegato» e tornano disponibili appena lo ricolleghi.
+- Conviene tenere la Libreria RMG (elenco dei giochi e copertine) sul Mac: così i giochi dei container sul Mac funzionano anche senza l'SSD.
+
 ## Aggiornare D3DMetal
 Quando Apple pubblica un nuovo Game Porting Toolkit, scarica il DMG e scegli Impostazioni → Avanzate → «Aggiorna da Game Porting Toolkit…». RMG salva la versione attuale e con «Ripristina» puoi tornare indietro.

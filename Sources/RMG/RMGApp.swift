@@ -157,6 +157,8 @@ struct StatusBadge: View {
     var body: some View {
         Text(text)
             .font(.caption.weight(.semibold))
+            .lineLimit(1)
+            .fixedSize()
             .padding(.horizontal, 8).padding(.vertical, 3)
             .foregroundStyle(color)
             .glassEffect(.regular.tint(color.opacity(0.15)), in: .capsule)

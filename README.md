@@ -44,7 +44,7 @@ Funziona con i giochi installati dai launcher più diffusi (Epic Games Store, Ro
 - **Diagnosi automatica**: se un gioco si chiude entro 20 secondi, RMG legge il log. Quando la causa è chiara (per esempio un gioco DirectX 10 con D3DMetal) propone il pulsante per correggerla.
 - **Anti-cheat riconosciuto**: BattlEye, Easy Anti-Cheat, Vanguard, Ricochet, EA Javelin… li riconosce dai file del gioco e spiega subito perché il multiplayer potrebbe non funzionare.
 - **Mostra FPS** con l'HUD di Metal e **Modalità Retina** per usare la risoluzione piena dello schermo.
-- **Libreria anche su SSD esterno** (APFS), con spostamento guidato.
+- **Libreria anche su SSD esterno** (APFS), con spostamento guidato. Puoi anche dividere i container: alcuni sul Mac, altri sull'SSD.
 - **Guida integrata** in italiano: quale grafica scegliere, launcher che restano neri, prestazioni, anti-cheat.
 - **Aggiornamento di D3DMetal**: quando Apple pubblica un nuovo Game Porting Toolkit, basta scegliere il DMG. La versione precedente resta salvata e si può tornare indietro.
 - **Niente cancellazioni a sorpresa**: container, giochi e componenti vengono eliminati solo dopo una conferma esplicita, e finiscono nel Cestino.

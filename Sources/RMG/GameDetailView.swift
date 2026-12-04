@@ -32,7 +32,7 @@ struct GameDetailView: View {
         let backdrop = ArtCache.image(library.artURL(game, .hero, settings: settings)) ?? cover
         let accent = ArtCache.accent(cover) ?? .accentColor
         let session = runner.runningGame(game.id)
-        let available = settings.libraryRoot != nil && bottle != nil
+        let available = settings.libraryRoot != nil && bottle.map(bottles.isAvailable) == true
 
         return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
@@ -103,10 +103,12 @@ struct GameDetailView: View {
                     banner("externaldrive.badge.xmark", "Disco non collegato: collega l'SSD della Libreria RMG per giocare.", .orange)
                 } else if bottle == nil {
                     banner("shippingbox", "Il container «\(game.bottleName)» non esiste più.", .orange)
+                } else if let bottle, !bottles.isAvailable(bottle) {
+                    banner("externaldrive.badge.xmark", "Il container «\(bottle.name)» è su «\(settings.place(of: bottle)?.title ?? "un altro disco")»: collegalo per giocare.", .orange)
                 }
                 if let slowDisk {
                     banner("tortoise", slowDisk, .yellow) {
-                        if let uuid = VolumeInfo.of(settings.libraryRoot ?? Paths.home)?.uuid { settings.markSlowDiskWarned(uuid) }
+                        if let uuid = VolumeInfo.of(gameDisk(game) ?? Paths.home)?.uuid { settings.markSlowDiskWarned(uuid) }
                         self.slowDisk = nil
                     }
                 }
@@ -145,7 +147,7 @@ struct GameDetailView: View {
             }
         }
         .navigationTitle(game.name)
-        .task(id: settings.libraryRoot) { slowDisk = slowDiskWarning() }
+        .task(id: bottle?.folder) { slowDisk = slowDiskWarning(game) }
         .task(id: game.exe) {
             antiCheat = bottle.flatMap { b in Compatibility.antiCheat(inFolder: b.driveC.appending(path: game.exe).deletingLastPathComponent()) }
         }
@@ -292,8 +294,13 @@ struct GameDetailView: View {
     }
 
     /// Avviso (una volta per disco) se la libreria è su un USB lento: i caricamenti saranno più lunghi.
-    private func slowDiskWarning() -> String? {
-        guard let root = settings.libraryRoot, let vol = VolumeInfo.of(root), !vol.isInternal,
+    /// Il disco da cui si carica il gioco: quello del suo container.
+    private func gameDisk(_ game: Game) -> URL? {
+        bottles.bottle(game.bottleID).map(\.folder).flatMap { Paths.exists($0) ? $0 : nil }
+    }
+
+    private func slowDiskWarning(_ game: Game) -> String? {
+        guard let root = gameDisk(game), let vol = VolumeInfo.of(root), !vol.isInternal,
               let uuid = vol.uuid, !(settings.file.slowDiskWarned ?? []).contains(uuid),
               let speed = VolumeInfo.usbLinkSpeed(of: root), speed < 5_000_000_000 else { return nil }
         let mbps = speed >= 1_000_000_000 ? "\(speed / 1_000_000_000) Gb/s" : "\(speed / 1_000_000) Mb/s"

@@ -58,6 +58,13 @@ La pagina «Prepariamo il Mac» installa Rosetta, mostra l'import dei componenti
 | Log | `~/Library/Logs/RMG/<container>/<programma>-<data>.log` |
 | Libreria RMG (anche su SSD esterno APFS) | Si sceglie in Impostazioni → Archiviazione. Predefinita: `~/Library/Application Support/RMG/Library/` |
 | Container (nel codice: `Bottle`) | `<Libreria>/Bottles/<nome>/`, con `bottle.json` (impostazioni e `recent`, gli ultimi programmi eseguiti) e `prefix/` |
+| Container su altri dischi | `<posto>/Bottles/<nome>/`. I posti aggiunti stanno in `settings.json` → `extraLocations` (percorso + UUID del volume). «Usa anche questo Mac» usa `~/Library/Application Support/RMG/Container/` |
+
+### Più posti per i container
+
+`AppSettings.containerPlaces` elenca la Libreria RMG (`isMain`) e i dischi aggiunti. Ogni posto si ritrova anche se il disco viene montato con un altro nome, come la libreria. `BottleStore.reload` legge tutti i posti collegati e, per quelli scollegati, tiene l'ultimo elenco noto. Se lo stesso container (stesso ID) compare in due posti vale il primo.
+
+«Sposta su…» (`MoveContainerSheet`) usa `CopyJob`: copia, verifica e poi chiede se mettere l'originale nel Cestino. Se l'utente lo tiene, l'originale riceve un nuovo ID e il nome «… (copia)», così i giochi puntano solo al container spostato. I percorsi dei giochi sono relativi al C:, quindi non cambiano. `library.json` e le copertine restano nella Libreria RMG.
 
 ## Motori
 

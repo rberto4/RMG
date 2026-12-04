@@ -84,15 +84,30 @@ final class BottleStore {
     var createError: String?
     private var createTask: Task<Void, Never>?
 
+    /// Legge i container da tutti i posti (Libreria RMG e dischi aggiunti).
+    /// Per un disco scollegato tiene l'ultimo elenco noto, così giochi e container non spariscono.
     func reload(_ settings: AppSettings) {
-        guard let dir = settings.bottlesDir else { return } // disco scollegato: tengo l'ultimo elenco noto
-        let dirs = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []
-        bottles = dirs.compactMap { folder in
-            guard let data = try? Data(contentsOf: folder.appending(path: "bottle.json")),
-                  let file = try? Self.decoder.decode(BottleFile.self, from: data) else { return nil }
-            return Bottle(file: file, folder: folder)
-        }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        var found: [Bottle] = []
+        for place in settings.containerPlaces {
+            guard let dir = place.bottlesDir else {
+                found += bottles.filter { place.contains($0.folder) }
+                continue
+            }
+            let dirs = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []
+            found += dirs.compactMap { folder in
+                guard let data = try? Data(contentsOf: folder.appending(path: "bottle.json")),
+                      let file = try? Self.decoder.decode(BottleFile.self, from: data) else { return nil }
+                return Bottle(file: file, folder: folder)
+            }
+        }
+        // Lo stesso container in due posti (per esempio una copia lasciata indietro): vale il primo, la Libreria RMG.
+        var seen = Set<UUID>()
+        bottles = found.filter { seen.insert($0.id).inserted }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
+
+    /// Il container è raggiungibile (il suo disco è collegato).
+    func isAvailable(_ bottle: Bottle) -> Bool { Paths.exists(bottle.folder.appending(path: "bottle.json")) }
 
     func bottle(_ id: UUID?) -> Bottle? { bottles.first { $0.id == id } }
 
@@ -126,8 +141,10 @@ final class BottleStore {
     // MARK: Creazione
 
     func create(name: String, engine: Engine, windows: WindowsVersion, settings: AppSettings, runner: WineRunner,
-                completion: @escaping (Bottle?) -> Void) {
-        guard createTask == nil, let dir = settings.bottlesDir else { return }
+                in place: ContainerPlace? = nil, completion: @escaping (Bottle?) -> Void) {
+        guard createTask == nil,
+              let dir = place?.bottlesDir ?? settings.bottlesDir ?? settings.containerPlaces.first(where: \.isAvailable)?.bottlesDir
+        else { return }
         createError = nil
         creatingName = name
         let folder = uniqueFolder(for: name, in: dir)
@@ -193,7 +210,7 @@ final class BottleStore {
     // MARK: Duplica / Elimina
 
     func duplicate(_ bottle: Bottle, settings: AppSettings) async throws {
-        guard let dir = settings.bottlesDir else { return }
+        let dir = bottle.folder.deletingLastPathComponent() // accanto all'originale, sullo stesso disco
         let name = "\(bottle.name) copia"
         let dest = uniqueFolder(for: name, in: dir)
         let status = try await Shell.run(URL(filePath: "/usr/bin/ditto"), [bottle.folder.path, dest.path])
@@ -207,6 +224,11 @@ final class BottleStore {
     }
 
     /// Sposta la bottiglia nel Cestino (recuperabile). Da chiamare solo dopo la conferma dell'utente.
+    /// Cartella di destinazione per spostare un container in un altro posto.
+    func destination(for bottle: Bottle, in place: ContainerPlace) -> URL? {
+        place.bottlesDir.map { uniqueFolder(for: bottle.folder.lastPathComponent, in: $0) }
+    }
+
     func moveToTrash(_ bottle: Bottle, settings: AppSettings) throws {
         try FileManager.default.trashItem(at: bottle.folder, resultingItemURL: nil)
         reload(settings)

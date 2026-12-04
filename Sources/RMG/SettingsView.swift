@@ -63,6 +63,8 @@ struct SettingsView: View {
                 Text("La Libreria RMG contiene container, giochi e copertine. Può stare su un SSD esterno formattato APFS.")
             }
 
+            OtherPlacesSection()
+
             if let volume, !volume.isInternal {
                 Section {
                     LabeledContent("Spotlight") {
@@ -160,7 +162,8 @@ struct SettingsView: View {
         let fm = FileManager.default
         let destBottles = (try? fm.contentsOfDirectory(atPath: url.appending(path: "Bottles").path)) ?? []
         let destHasLibrary = Paths.exists(url.appending(path: "library.json")) || destBottles.contains { !$0.hasPrefix(".") }
-        let currentHasContent = settings.libraryRoot != nil && (!bottles.bottles.isEmpty || !library.games.isEmpty)
+        let mainBottles = bottles.bottles.filter { settings.containerPlaces.first?.contains($0.folder) == true }
+        let currentHasContent = settings.libraryRoot != nil && (!mainBottles.isEmpty || !library.games.isEmpty)
         if destHasLibrary {
             existingLibrary = url
         } else if currentHasContent {
@@ -183,19 +186,113 @@ struct SettingsView: View {
     }
 }
 
+/// Altri dischi per i container: per esempio la libreria sul Mac e i giochi più grandi su un SSD esterno.
+struct OtherPlacesSection: View {
+    @Environment(AppSettings.self) private var settings
+    @Environment(BottleStore.self) private var bottles
+    @Environment(LibraryStore.self) private var library
+    @Environment(WineRunner.self) private var runner
+    @ViewState private var problem: String?
+    @ViewState private var caseSensitiveCandidate: URL?
+
+    /// Cartella sul Mac per i container, quando la Libreria RMG sta su un disco esterno.
+    static let onThisMac = Paths.appSupport.appending(path: "Container", directoryHint: .isDirectory)
+
+    var body: some View {
+        let places = settings.containerPlaces
+        let extras = places.filter { !$0.isMain }
+        let hasInternal = places.contains { $0.volume?.isInternal == true }
+        Section {
+            ForEach(extras) { place in
+                let count = bottles.bottles.filter { place.contains($0.folder) }.count
+                LabeledContent {
+                    HStack {
+                        if !place.isAvailable {
+                            StatusBadge(text: "Disco non collegato", color: .orange)
+                        } else if let vol = place.volume {
+                            Text("\(Paths.bytes(vol.freeBytes)) liberi").foregroundStyle(.secondary).monospacedDigit()
+                        }
+                        Button("Mostra", systemImage: "folder") {
+                            if let dir = place.bottlesDir { NSWorkspace.shared.activateFileViewerSelecting([dir.deletingLastPathComponent()]) }
+                        }
+                        .labelStyle(.iconOnly)
+                        .disabled(!place.isAvailable)
+                        .help("Mostra nel Finder")
+                        Button("Togli") { settings.removeContainerLocation(place.id) }
+                            .disabled(count > 0)
+                            .help(count > 0 ? "Prima sposta altrove i container che stanno qui." : "RMG smette di usare questa cartella. Non viene cancellato niente.")
+                    }
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Label(place.title, systemImage: place.volume?.isInternal == false ? "externaldrive" : "laptopcomputer")
+                        Text(count == 1 ? "1 container" : "\(count) container").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            HStack {
+                Button("Aggiungi un disco…", systemImage: "externaldrive.badge.plus", action: choose)
+                    .buttonStyle(.glass)
+                if !hasInternal {
+                    Button("Usa anche questo Mac", systemImage: "laptopcomputer") { add(Self.onThisMac) }
+                        .buttonStyle(.glass)
+                }
+            }
+        } header: {
+            Text("Altri posti per i container")
+        } footer: {
+            Text(extras.isEmpty
+                 ? "Puoi tenere alcuni container sul Mac e altri su un SSD esterno. Aggiungi qui l'altro disco, poi apri un container e scegli «Sposta su…»."
+                 : "Per spostare un container apri la sua pagina e scegli «Sposta su…». I giochi restano in libreria. Conviene tenere la Libreria RMG sul Mac: così i giochi dei container sul Mac funzionano anche con l'SSD scollegato.")
+        }
+        .alert("Non posso usare questa cartella", isPresented: .constant(problem != nil)) {
+            Button("OK") { problem = nil }
+        } message: { Text(problem ?? "") }
+        .alert("Disco APFS sensibile alle maiuscole", isPresented: .constant(caseSensitiveCandidate != nil)) {
+            Button("Usa comunque") {
+                if let url = caseSensitiveCandidate { add(url) }
+                caseSensitiveCandidate = nil
+            }
+            Button("Annulla", role: .cancel) { caseSensitiveCandidate = nil }
+        } message: {
+            Text("Windows non distingue maiuscole e minuscole nei nomi dei file: alcuni giochi possono non trovare i propri file. È consigliato APFS normale.")
+        }
+    }
+
+    private func choose() {
+        guard let (url, vol) = LibraryFolderPanel.choose(message: "Scegli un disco (o una cartella) dove tenere altri container.",
+                                                         rootFolder: "RMG Container") else { return }
+        switch vol.verdict {
+        case .blocked(let reason): problem = reason + " Puoi inizializzarlo in APFS con Utility Disco (cancella tutto il contenuto del disco)."
+        case .caseSensitive: caseSensitiveCandidate = url
+        case .ok: add(url)
+        }
+    }
+
+    private func add(_ url: URL) {
+        Paths.ensure(url)
+        if let error = settings.addContainerLocation(url) {
+            problem = error
+        } else {
+            bottles.reload(settings)
+            runner.watch(bottles.bottles)
+        }
+    }
+}
+
 /// Pannello per scegliere la cartella della Libreria RMG (Impostazioni e primo avvio).
 enum LibraryFolderPanel {
-    static func choose() -> (URL, VolumeInfo)? {
+    static func choose(message: String = "Scegli dove tenere la Libreria RMG (container, giochi, copertine).",
+                       rootFolder: String = "RMG Library") -> (URL, VolumeInfo)? {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.canCreateDirectories = true
         panel.prompt = "Usa questa cartella"
-        panel.message = "Scegli dove tenere la Libreria RMG (container, giochi, copertine)."
+        panel.message = message
         guard panel.runModal() == .OK, var url = panel.url, let vol = VolumeInfo.of(url) else { return nil }
         // Se scelgo la radice di un disco, creo una cartella dedicata.
         if url.standardizedFileURL == vol.mountPoint.standardizedFileURL {
-            url = url.appending(path: "RMG Library", directoryHint: .isDirectory)
+            url = url.appending(path: rootFolder, directoryHint: .isDirectory)
         }
         return (url, vol)
     }

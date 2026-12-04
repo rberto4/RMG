@@ -212,7 +212,7 @@ struct GameCard: View {
     @ViewState private var confirmRemove = false
 
     var body: some View {
-        let available = settings.libraryRoot != nil && bottles.bottle(game.bottleID) != nil
+        let available = settings.libraryRoot != nil && bottles.bottle(game.bottleID).map(bottles.isAvailable) == true
         let running = runner.runningGame(game.id) != nil
         VStack(alignment: .leading, spacing: 10) {
             Button(action: open) {
@@ -303,7 +303,7 @@ struct PlayButton: View {
                     }
                 }
                 .buttonStyle(.glassProminent)
-                .disabled(bottle == nil || engine == nil || settings.libraryRoot == nil || starting)
+                .disabled(bottle.map(bottles.isAvailable) != true || engine == nil || settings.libraryRoot == nil || starting)
             }
         }
         .controlSize(large ? .extraLarge : .regular)

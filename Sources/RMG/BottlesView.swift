@@ -13,7 +13,7 @@ struct BottlesView: View {
     var body: some View {
         NavigationStack(path: $path) {
             Group {
-                if settings.libraryRoot == nil {
+                if bottles.bottles.isEmpty && !settings.containerPlaces.contains(where: \.isAvailable) {
                     ContentUnavailableView("Disco non collegato", systemImage: "externaldrive.badge.xmark",
                                            description: Text("Collega il disco con la Libreria RMG: i container tornano disponibili da soli."))
                 } else if bottles.bottles.isEmpty {
@@ -52,7 +52,7 @@ struct BottlesView: View {
             .navigationDestination(for: UUID.self) { id in BottleDetailView(bottleID: id) }
             .toolbar {
                 Button("Nuovo container", systemImage: "plus") { showNew = true }
-                    .disabled(engines.engines.isEmpty || settings.libraryRoot == nil)
+                    .disabled(engines.engines.isEmpty || !settings.containerPlaces.contains(where: \.isAvailable))
             }
         }
         .sheet(isPresented: $showNew) {
@@ -66,6 +66,8 @@ struct BottleRow: View {
     let bottle: Bottle
     @Environment(WineRunner.self) private var runner
     @Environment(LibraryStore.self) private var library
+    @Environment(BottleStore.self) private var bottles
+    @Environment(AppSettings.self) private var settings
     @ViewState private var hover = false
 
     var body: some View {
@@ -76,11 +78,17 @@ struct BottleRow: View {
                 Text(bottle.name).font(.title3.weight(.semibold)).lineLimit(1)
                 Text(games == 1 ? "1 gioco" : "\(games) giochi").font(.callout).foregroundStyle(.secondary)
                 Text("\(bottle.file.windows.title) · \(bottle.file.settings.renderer.title)")
-                    .font(.caption).foregroundStyle(.tertiary)
+                    .font(.caption).foregroundStyle(.tertiary).lineLimit(1)
+                if settings.containerPlaces.count > 1, let place = settings.place(of: bottle) {
+                    Label(place.title, systemImage: place.volume?.isInternal == false ? "externaldrive" : "laptopcomputer")
+                        .font(.caption).foregroundStyle(.secondary).lineLimit(1).fixedSize()
+                }
             }
             Spacer(minLength: 0)
             if runner.isActive(bottle) {
                 StatusBadge(text: "In esecuzione", color: .green)
+            } else if !bottles.isAvailable(bottle) {
+                StatusBadge(text: "Disco non collegato", color: .orange)
             } else {
                 Image(systemName: "chevron.right").foregroundStyle(.tertiary)
             }
@@ -105,8 +113,10 @@ struct NewBottleSheet: View {
     @Environment(WineRunner.self) private var runner
     @ViewState private var name = ""
     @ViewState private var windows = WindowsVersion.win10
+    @ViewState private var placeID: String?
 
     var body: some View {
+        let places = settings.containerPlaces.filter(\.isAvailable)
         VStack(alignment: .leading, spacing: 20) {
             HStack(spacing: 12) {
                 GlyphTile(systemImage: "plus", size: 40)
@@ -126,6 +136,13 @@ struct NewBottleSheet: View {
                     TextField("Nome", text: $name, prompt: Text("es. il nome del launcher"))
                     Picker("Windows", selection: $windows) {
                         ForEach(WindowsVersion.allCases) { Text($0.title).tag($0) }
+                    }
+                    if places.count > 1 {
+                        Picker("Dove", selection: Binding(get: { placeID ?? places[0].id }, set: { placeID = $0 })) {
+                            ForEach(places) { p in
+                                Text("\(p.title) · \(p.volume.map { Paths.bytes($0.freeBytes) } ?? "?") liberi").tag(p.id)
+                            }
+                        }
                     }
                 }
                 .formStyle(.grouped)
@@ -149,8 +166,9 @@ struct NewBottleSheet: View {
 
     private func create() {
         guard let engine = engines.engine(settings.defaultEngine) else { return }
+        let place = settings.containerPlaces.first { $0.id == placeID && $0.isAvailable }
         bottles.create(name: name.trimmingCharacters(in: .whitespaces), engine: engine, windows: windows,
-                       settings: settings, runner: runner) { created in
+                       settings: settings, runner: runner, in: place) { created in
             if let created {
                 dismiss()
                 onDone(created)
@@ -175,9 +193,13 @@ struct BottleDetailView: View {
     @ViewState private var busy = false
     @ViewState private var note: String?
     @ViewState private var confirmReinstall: URL?
+    @ViewState private var moveTo: ContainerPlace?
 
     var body: some View {
-        if let bottle = bottles.bottle(bottleID) {
+        if let bottle = bottles.bottle(bottleID), !bottles.isAvailable(bottle) {
+            ContentUnavailableView("Disco non collegato", systemImage: "externaldrive.badge.xmark",
+                                   description: Text("«\(bottle.name)» è su «\(settings.place(of: bottle)?.title ?? "un altro disco")». Collegalo e il container torna disponibile da solo."))
+        } else if let bottle = bottles.bottle(bottleID) {
             content(bottle)
         } else {
             ContentUnavailableView("Container non trovato", systemImage: "shippingbox")
@@ -226,6 +248,7 @@ struct BottleDetailView: View {
             Button("OK") { errorText = nil }
         } message: { Text(errorText ?? "") }
         .sheet(item: $logToShow) { LogView(url: $0.url) }
+        .sheet(item: $moveTo) { MoveContainerSheet(bottle: bottle, place: $0) }
         .alert("Reinstallare «\(confirmReinstall?.deletingPathExtension().lastPathComponent ?? "")»?", isPresented: Binding(get: { confirmReinstall != nil }, set: { if !$0 { confirmReinstall = nil } })) {
             Button("Reinstalla") {
                 if let setup = confirmReinstall, let engine {
@@ -247,7 +270,7 @@ struct BottleDetailView: View {
             GlyphTile(systemImage: "shippingbox.fill", size: 68)
             VStack(alignment: .leading, spacing: 4) {
                 Text(bottle.name).font(.largeTitle.weight(.bold))
-                Text("\(bottle.file.windows.title) · \(size.map(Paths.bytes) ?? "…")")
+                Text("\(bottle.file.windows.title) · \(size.map(Paths.bytes) ?? "…")\(settings.place(of: bottle).map { " · su \($0.title)" } ?? "")")
                     .foregroundStyle(.secondary)
             }
             Spacer()
@@ -287,6 +310,21 @@ struct BottleDetailView: View {
                     }
                 }
                 .disabled(busy || runner.isActive(bottle))
+                let others = settings.containerPlaces.filter { $0.isAvailable && !$0.contains(bottle.folder) }
+                if settings.containerPlaces.count > 1 {
+                    Menu {
+                        ForEach(others) { p in
+                            Button("\(p.title) · \(p.volume.map { Paths.bytes($0.freeBytes) } ?? "?") liberi",
+                                   systemImage: p.volume?.isInternal == false ? "externaldrive" : "laptopcomputer") { moveTo = p }
+                        }
+                    } label: {
+                        Label("Sposta su…", systemImage: "arrow.right.doc.on.clipboard").frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .menuStyle(.button)
+                    .buttonStyle(.glass)
+                    .disabled(others.isEmpty || runner.isActive(bottle))
+                    .help(others.isEmpty ? "Collega l'altro disco per spostare qui il container." : "Sposta il container su un altro disco.")
+                }
                 action("Elimina…", "trash") { confirmDelete = true }
                     .disabled(runner.isActive(bottle))
             }
@@ -465,6 +503,124 @@ struct BottleDetailView: View {
         } catch {
             errorText = error.localizedDescription
         }
+    }
+}
+
+// MARK: - Sposta container
+
+/// Sposta un container in un altro posto. Su un altro disco copia, verifica e chiede prima di mettere l'originale nel Cestino.
+struct MoveContainerSheet: View {
+    let bottle: Bottle
+    let place: ContainerPlace
+    @Environment(\.dismiss) private var dismiss
+    @Environment(AppSettings.self) private var settings
+    @Environment(BottleStore.self) private var bottles
+    @Environment(WineRunner.self) private var runner
+    @ViewState private var job: CopyJob?
+    @ViewState private var size: Int64?
+    @ViewState private var askTrash = false
+    @ViewState private var finished: String?
+
+    var body: some View {
+        let free = place.volume?.freeBytes
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 12) {
+                GlyphTile(systemImage: "arrow.right", size: 40)
+                Text("Sposta «\(bottle.name)»").font(.title2.weight(.bold))
+            }
+            Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 6) {
+                GridRow { Text("Da").foregroundStyle(.secondary); Text(settings.place(of: bottle)?.title ?? bottle.folder.deletingLastPathComponent().path) }
+                GridRow { Text("A").foregroundStyle(.secondary); Text(place.title) }
+                GridRow { Text("Dimensione").foregroundStyle(.secondary); Text(size.map(Paths.bytes) ?? "calcolo…") }
+                GridRow {
+                    Text("Spazio libero").foregroundStyle(.secondary)
+                    Text(free.map(Paths.bytes) ?? "?")
+                        .foregroundStyle(size != nil && free != nil && free! < size! + 1_000_000_000 ? .red : .primary)
+                }
+            }
+            .font(.callout)
+
+            if runner.isActive(bottle) {
+                Label("Chiudi prima i programmi aperti in questo container.", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+            }
+            if let finished {
+                Label(finished, systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+            } else if let job {
+                switch job.state {
+                case .measuring: ProgressView { Text("Calcolo la dimensione…") }
+                case .copying:
+                    ProgressView(value: job.progress) {
+                        Text("\(Paths.bytes(job.copiedBytes)) di \(Paths.bytes(job.totalBytes))")
+                    } currentValueLabel: { Text(job.remainingText ?? "") }
+                case .verifying: ProgressView { Text("Verifico la copia file per file…") }
+                case .done: Label("Copia verificata.", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                case .failed(let msg): Label(msg, systemImage: "xmark.octagon.fill").foregroundStyle(.red)
+                case .idle: EmptyView()
+                }
+            } else {
+                Text("RMG copia il container, controlla la copia file per file e solo dopo, se vuoi, mette l'originale nel Cestino. I giochi restano in libreria: cambia solo il disco da cui si caricano.")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+            HStack {
+                Spacer()
+                if job?.isRunning == true {
+                    Button("Annulla", role: .cancel) { job?.cancel() }
+                } else if finished != nil {
+                    Button("Fine") { dismiss() }.keyboardShortcut(.defaultAction)
+                } else if job?.state != .done {
+                    Button("Annulla", role: .cancel) { dismiss() }
+                    Button("Sposta", action: start)
+                        .buttonStyle(.glassProminent)
+                        .keyboardShortcut(.defaultAction)
+                        .disabled(runner.isActive(bottle) || !place.isAvailable || size == nil)
+                }
+            }
+        }
+        .padding(24)
+        .frame(width: 520, height: 340)
+        .interactiveDismissDisabled(job?.isRunning == true || (job?.state == .done && finished == nil))
+        .task { size = await Shell.diskUsage(bottle.folder) }
+        .alert("Spostare nel Cestino il container originale?", isPresented: $askTrash) {
+            Button("Sposta nel Cestino", role: .destructive) { finish(trashOriginal: true) }
+            Button("Tienilo come copia", role: .cancel) { finish(trashOriginal: false) }
+        } message: {
+            Text("La copia su «\(place.title)» è stata verificata e d'ora in poi RMG usa quella. L'originale (\(size.map(Paths.bytes) ?? "?")) finisce nel Cestino, da cui puoi ancora recuperarlo. Se lo tieni, resta come container a parte, «\(bottle.name) (copia)».")
+        }
+    }
+
+    private func start() {
+        guard let dest = bottles.destination(for: bottle, in: place) else { return }
+        let move = CopyJob.sameVolume(bottle.folder, dest)
+        let j = CopyJob(source: bottle.folder, destination: dest, move: move)
+        job = j
+        j.start { ok in
+            guard ok else { return }
+            if move { finish(trashOriginal: false, moved: true) } else { askTrash = true }
+        }
+    }
+
+    /// Dopo la copia verificata: l'originale va nel Cestino oppure diventa un container separato (con un altro ID,
+    /// così i giochi usano solo la copia nuova).
+    private func finish(trashOriginal: Bool, moved: Bool = false) {
+        if moved {
+            finished = "Container spostato su «\(place.title)»."
+        } else if trashOriginal {
+            do {
+                try FileManager.default.trashItem(at: bottle.folder, resultingItemURL: nil)
+                finished = "Container spostato su «\(place.title)». L'originale è nel Cestino."
+            } catch {
+                finished = "Container copiato su «\(place.title)», ma non sono riuscito a mettere l'originale nel Cestino: \(error.localizedDescription)"
+            }
+        } else {
+            var old = bottle
+            old.file.id = UUID()
+            old.file.name = "\(bottle.name) (copia)"
+            bottles.save(old)
+            finished = "Container copiato su «\(place.title)». L'originale resta come «\(old.file.name)»."
+        }
+        bottles.reload(settings)
+        runner.watch(bottles.bottles)
     }
 }
 
