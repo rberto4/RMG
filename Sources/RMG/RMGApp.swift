@@ -71,10 +71,16 @@ struct RootView: View {
     @Environment(AppNavigation.self) private var nav
     @ViewState private var rosettaMissing = false
     @ViewState private var libraryLostAlert = false
+    /// Barra laterale visibile oppure nascosta: senza barra laterale compare la barra mobile in alto.
+    @ViewState private var columns = NavigationSplitViewVisibility.all
+    @ViewState private var fullScreen = false
+    @ViewState private var wideWindow: Bool?
+
+    private var showsTabs: Bool { columns == .detailOnly }
 
     var body: some View {
         @Bindable var nav = nav
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columns) {
             // Selezione disegnata a mano: quella di sistema usa l'accento del Mac, non il viola di iOS.
             List {
                 SidebarRow(title: "Libreria", icon: "square.grid.2x2", item: .library, selection: $nav.selection)
@@ -82,7 +88,7 @@ struct RootView: View {
                 SidebarRow(title: "Guida", icon: "questionmark.circle", item: .guide, selection: $nav.selection)
                 SidebarRow(title: "Impostazioni", icon: "gearshape", item: .settings, selection: $nav.selection)
             }
-            .navigationSplitViewColumnWidth(min: 190, ideal: 210)
+            .navigationSplitViewColumnWidth(min: 210, ideal: 220)
             .safeAreaInset(edge: .top) { BrandHeader() }
             .safeAreaInset(edge: .bottom) {
                 if engines.importing != nil {
@@ -94,12 +100,35 @@ struct RootView: View {
                 }
             }
         } detail: {
-            switch nav.selection ?? .library {
-            case .library: LibraryView()
-            case .bottles: BottlesView()
-            case .guide: NavigationStack { GuideView() }
-            case .settings: SettingsView()
+            Group {
+                switch nav.selection ?? .library {
+                case .library: LibraryView()
+                case .bottles: BottlesView()
+                case .guide: NavigationStack { GuideView() }
+                case .settings: SettingsView()
+                }
             }
+            .toolbar {
+                if showsTabs {
+                    ToolbarItem(placement: .principal) {
+                        FloatingTabBar(selection: $nav.selection)
+                            .transition(.scale(scale: 0.85).combined(with: .opacity))
+                    }
+                    .sharedBackgroundVisibility(.hidden)
+                }
+            }
+        }
+        // Barra del titolo trasparente e senza titolo: la sezione si vede dalla barra laterale o dalla barra mobile.
+        .toolbar(removing: .title)
+        .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { adapt(width: $0) }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)) { _ in
+            fullScreen = true
+            withAnimation(.smooth(duration: 0.4)) { columns = .detailOnly }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification)) { _ in
+            fullScreen = false
+            wideWindow = nil // ricalcolo dalla larghezza
         }
         .task {
             bottles.reload(settings)
@@ -136,6 +165,17 @@ struct RootView: View {
         } message: {
             Text("Il disco con la Libreria RMG è stato scollegato mentre un gioco era aperto: ho chiuso il gioco. I progressi non salvati potrebbero essere persi.")
         }
+    }
+
+    /// Finestra larga: barra laterale. Stretta: barra mobile in alto. Cambio solo quando si passa la soglia,
+    /// così la scelta fatta a mano con il pulsante della barra laterale resta finché la finestra non cambia davvero.
+    private func adapt(width: CGFloat) {
+        guard !fullScreen else { return }
+        let wide: Bool
+        if width >= 1200 { wide = true } else if width < 1080 { wide = false } else { return }
+        guard wide != wideWindow else { return }
+        wideWindow = wide
+        withAnimation(.smooth(duration: 0.4)) { columns = wide ? .all : .detailOnly }
     }
 
     private func volumesChanged() {

@@ -132,6 +132,8 @@ Un'icona Liquid Glass vera (`.icon`) richiede Icon Composer di Xcode.
 
 Il viola è un indaco (`Color.rmgPurple`: #6B54ED in chiaro, #9480FF in scuro), usato con parsimonia: azione principale (`.glassProminent`), selezioni, icone. Tutti gli altri pulsanti usano `.buttonStyle(.soft)` (vetro neutro, rosso solo con `role: .destructive`): il `.tint` dell'app colorerebbe di viola anche i pulsanti `.glass`. La selezione nella barra laterale la disegna `SidebarRow`, perché la selezione standard delle `List` su macOS usa solo l'accento di sistema.
 
+Navigazione: barra laterale con la finestra larga (≥ 1200 pt), `FloatingTabBar` (capsula in vetro nella barra degli strumenti, come Apple Games) a tutto schermo o sotto i 1080 pt. Il cambio è animato e avviene solo quando si supera una soglia, così il pulsante della barra laterale funziona anche a mano: barra laterale nascosta = barra mobile. La barra degli strumenti è trasparente e senza titolo (`toolbar(removing: .title)`); per questo i pulsanti delle pagine hanno davanti un `ToolbarSpacer(.flexible)`, altrimenti finirebbero a sinistra.
+
 Le pagine di dettaglio (container, gioco) sono fatte di sezioni: `SectionLabel` + una scheda `.rmgCard()` con righe `CardRow` o riquadri `ActionTile`. Le impostazioni (`RunSettingsSections(cards: true)`) non usano `Form`, che aggiungerebbe un rientro diverso dalle altre schede.
 
 ## Release

@@ -80,6 +80,7 @@ struct LibraryView: View {
                     }
                     // Con l'hero, l'immagine passa sotto la barra degli strumenti.
                     .ignoresSafeArea(edges: browsing && library.lastPlayed != nil ? .top : [])
+                    .scrollEdgeEffectHidden(browsing && library.lastPlayed != nil, for: .top)
                 }
             }
             .rmgBackground()
@@ -87,15 +88,18 @@ struct LibraryView: View {
             .navigationDestination(for: UUID.self) { GameDetailView(gameID: $0) }
             .searchable(text: $query, placement: .toolbar, prompt: "Cerca un gioco")
             .toolbar {
-                if bottles.bottles.count > 1 {
-                    Picker("Container", systemImage: "line.3.horizontal.decrease.circle", selection: $bottleFilter) {
-                        Text("Tutti i container").tag(UUID?.none)
-                        ForEach(bottles.bottles) { Text($0.name).tag(Optional($0.id)) }
+                ToolbarSpacer(.flexible)
+                ToolbarItemGroup(placement: .primaryAction) {
+                    if bottles.bottles.count > 1 {
+                        Picker("Container", systemImage: "line.3.horizontal.decrease.circle", selection: $bottleFilter) {
+                            Text("Tutti i container").tag(UUID?.none)
+                            ForEach(bottles.bottles) { Text($0.name).tag(Optional($0.id)) }
+                        }
+                        .pickerStyle(.menu)
                     }
-                    .pickerStyle(.menu)
+                    Button("Aggiungi gioco", systemImage: "plus") { showAdd = true }
+                        .disabled(engines.engines.isEmpty || settings.libraryRoot == nil)
                 }
-                Button("Aggiungi gioco", systemImage: "plus") { showAdd = true }
-                    .disabled(engines.engines.isEmpty || settings.libraryRoot == nil)
             }
         }
         .sheet(isPresented: $showAdd) {

@@ -137,6 +137,7 @@ struct GameDetailView: View {
             }
         }
         .ignoresSafeArea(edges: .top)
+        .scrollEdgeEffectHidden(true, for: .top)
         .background {
             ZStack {
                 AppBackground()

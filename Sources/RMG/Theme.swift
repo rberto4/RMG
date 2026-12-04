@@ -89,7 +89,7 @@ struct BrandHeader: View {
                 .frame(width: 34, height: 34)
             VStack(alignment: .leading, spacing: 0) {
                 Text("RMG").font(.headline.weight(.heavy))
-                Text("Roberto Mac Gaming").font(.caption2).foregroundStyle(.secondary)
+                Text("Roberto Mac Gaming").font(.caption2).foregroundStyle(.secondary).lineLimit(1).fixedSize()
             }
             Spacer()
         }
@@ -271,5 +271,54 @@ struct CardRow<Trailing: View>: View {
             trailing
         }
         .padding(.vertical, 4)
+    }
+}
+
+// MARK: - Barra di navigazione mobile
+
+/// Barra a capsula in vetro in cima alla finestra (come Apple Games): si usa al posto della barra laterale
+/// a tutto schermo o con la finestra stretta. La pillola della sezione scelta scorre con un'animazione.
+struct FloatingTabBar: View {
+    @Binding var selection: SidebarItem?
+    @Namespace private var pill
+
+    static let items: [(SidebarItem, String, String)] = [
+        (.library, "Libreria", "square.grid.2x2"),
+        (.bottles, "Container", "shippingbox"),
+        (.guide, "Guida", "questionmark.circle"),
+        (.settings, "Impostazioni", "gearshape"),
+    ]
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(Self.items, id: \.0) { item, title, _ in
+                tab(item, title)
+            }
+        }
+        .padding(4)
+        .glassEffect(.regular, in: .capsule)
+        .animation(.spring(response: 0.35, dampingFraction: 0.82), value: selection)
+    }
+
+    private func tab(_ item: SidebarItem, _ title: String) -> some View {
+        let selected = (selection ?? .library) == item
+        return Button { selection = item } label: {
+            Text(title)
+                .font(.system(size: 14, weight: selected ? .semibold : .medium))
+                .foregroundStyle(selected ? Color.primary : Color.secondary)
+                .padding(.horizontal, 18)
+                .padding(.vertical, 7)
+                .background {
+                    if selected {
+                        Capsule()
+                            .fill(Color.primary.opacity(0.12))
+                            .matchedGeometryEffect(id: "pill", in: pill)
+                    }
+                }
+                .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

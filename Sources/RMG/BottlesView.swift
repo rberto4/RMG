@@ -51,8 +51,11 @@ struct BottlesView: View {
             .navigationTitle("Container")
             .navigationDestination(for: UUID.self) { id in BottleDetailView(bottleID: id) }
             .toolbar {
-                Button("Nuovo container", systemImage: "plus") { showNew = true }
-                    .disabled(engines.engines.isEmpty || !settings.containerPlaces.contains(where: \.isAvailable))
+                ToolbarSpacer(.flexible)
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Nuovo container", systemImage: "plus") { showNew = true }
+                        .disabled(engines.engines.isEmpty || !settings.containerPlaces.contains(where: \.isAvailable))
+                }
             }
         }
         .sheet(isPresented: $showNew) {
