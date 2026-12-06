@@ -340,7 +340,6 @@
 "Altro" = "Más";
 "Apri cartella del gioco" = "Abrir la carpeta del juego";
 "Altre azioni" = "Más acciones";
-"Disco non collegato: collega l'SSD della Libreria RMG per giocare." = "Disco no conectado: conecta el SSD de la Biblioteca RMG para jugar.";
 "Il container «%@» non esiste più." = "El contenedor «%@» ya no existe.";
 "Il container «%@» è su «%@»: collegalo per giocare." = "El contenedor «%@» está en «%@»: conéctalo para jugar.";
 "Rimuovi dalla libreria…" = "Quitar de la biblioteca…";
@@ -403,7 +402,6 @@
 "Apri scheda" = "Abrir ficha";
 "Ferma" = "Detener";
 "Avvio…" = "Iniciando…";
-"Collega il disco della Libreria RMG per giocare." = "Conecta el disco de la Biblioteca RMG para jugar.";
 "Il container «%@» non è disponibile: collega il suo disco." = "El contenedor «%@» no está disponible: conecta su disco.";
 "Aggiunto da Steam: %@" = "Añadido desde Steam: %@";
 "Aggiunti da Steam: %@" = "Añadidos desde Steam: %@";
@@ -494,8 +492,6 @@
 "Schermo intero" = "Pantalla completa";
 "Rosetta 2 non è installata" = "Rosetta 2 no está instalada";
 "I giochi Windows sono programmi Intel: per farli girare su Apple Silicon serve Rosetta." = "Los juegos de Windows son programas Intel: para ejecutarlos en Apple silicon se necesita Rosetta.";
-"Disco della libreria scollegato" = "Disco de la biblioteca desconectado";
-"Il disco con la Libreria RMG è stato scollegato mentre un gioco era aperto: ho chiuso il gioco. I progressi non salvati potrebbero essere persi." = "El disco con la Biblioteca RMG se desconectó con un juego abierto: el juego se ha cerrado. Puede que se haya perdido el progreso no guardado.";
 "Cartella" = "Carpeta";
 "Disco" = "Disco";
 "Collegamento" = "Conexión";
@@ -564,3 +560,5 @@
 
 /* Nome della sezione (plurale). */
 "sezione.container" = "Contenedores";
+"Disco scollegato" = "Disco desconectado";
+"Il disco di un container è stato scollegato mentre un gioco era aperto: ho chiuso il gioco. I progressi non salvati potrebbero essere persi." = "Se desconectó el disco de un contenedor con un juego abierto: he cerrado el juego. El progreso no guardado podría perderse.";

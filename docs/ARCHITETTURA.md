@@ -67,7 +67,9 @@ La pagina «Prepariamo il Mac» installa Rosetta, mostra l'import dei componenti
 
 ### Più posti per i container
 
-`AppSettings.containerPlaces` elenca la Libreria RMG (`isMain`) e i dischi aggiunti. Ogni posto si ritrova anche se il disco viene montato con un altro nome, come la libreria. `BottleStore.reload` legge tutti i posti collegati e, per quelli scollegati, tiene l'ultimo elenco noto. Se lo stesso container (stesso ID) compare in due posti vale il primo.
+`AppSettings.containerPlaces` elenca la Libreria RMG (`isMain`) e i dischi aggiunti. Ogni posto si ritrova anche se il disco viene montato con un altro nome, come la libreria. `BottleStore.reload` legge tutti i posti collegati e, per quelli scollegati, tiene l'ultimo elenco noto (salvato anche in `Cache/bottles.json`, così vale già all'avvio). Se lo stesso container (stesso ID) compare in due posti vale il primo.
+
+Con il disco della Libreria RMG scollegato si gioca lo stesso con i container rimasti collegati: `LibraryStore` lavora sulla copia `Cache/library.json` e la marca `pendingSync`. Quando il disco torna, la copia del Mac viene riportata su `library.json` (più i giochi che c'erano solo sul disco) insieme alle copertine nuove. Se si scollega un disco con un gioco aperto, si chiudono solo i container di quel disco.
 
 «Sposta su…» (`MoveContainerSheet`) usa `CopyJob`: copia, verifica e poi chiede se mettere l'originale nel Cestino. Se l'utente lo tiene, l'originale riceve un nuovo ID e il nome «… (copia)», così i giochi puntano solo al container spostato. I percorsi dei giochi sono relativi al C:, quindi non cambiano. `library.json` e le copertine restano nella Libreria RMG.
 

@@ -91,7 +91,7 @@ You can keep some containers on the Mac and others on an external SSD.
 - In Settings → “Other container locations” add the other disk (APFS), or “Also Use This Mac”.
 - Open a container and choose **Move To…**. RMG copies the container, checks the copy and only then asks whether to move the original to the Trash. Games stay in the library.
 - With a disk disconnected, its containers and games stay visible as “Disk not connected” and come back as soon as you reconnect it.
-- Keeping the RMG Library (game list and covers) on the Mac means games in Mac containers work even without the SSD.
+- Games in Mac containers work without the SSD, even if the RMG Library is on it: play time and new games are kept on the Mac and copied back as soon as you reconnect the SSD.
 
 ## Updating D3DMetal
 When Apple releases a new Game Porting Toolkit, download the DMG and choose Settings → Advanced → “Update from Game Porting Toolkit…”. RMG saves the current version and “Restore” takes you back.

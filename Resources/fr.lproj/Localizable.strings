@@ -340,7 +340,6 @@
 "Altro" = "Plus";
 "Apri cartella del gioco" = "Ouvrir le dossier du jeu";
 "Altre azioni" = "Autres actions";
-"Disco non collegato: collega l'SSD della Libreria RMG per giocare." = "Disque non connecté : connectez le SSD de la Bibliothèque RMG pour jouer.";
 "Il container «%@» non esiste più." = "Le conteneur « %@ » n’existe plus.";
 "Il container «%@» è su «%@»: collegalo per giocare." = "Le conteneur « %@ » se trouve sur « %@ » : connectez-le pour jouer.";
 "Rimuovi dalla libreria…" = "Retirer de la bibliothèque…";
@@ -403,7 +402,6 @@
 "Apri scheda" = "Ouvrir la fiche";
 "Ferma" = "Arrêter";
 "Avvio…" = "Lancement…";
-"Collega il disco della Libreria RMG per giocare." = "Connectez le disque de la Bibliothèque RMG pour jouer.";
 "Il container «%@» non è disponibile: collega il suo disco." = "Le conteneur « %@ » n’est pas disponible : connectez son disque.";
 "Aggiunto da Steam: %@" = "Ajouté depuis Steam : %@";
 "Aggiunti da Steam: %@" = "Ajoutés depuis Steam : %@";
@@ -494,8 +492,6 @@
 "Schermo intero" = "Plein écran";
 "Rosetta 2 non è installata" = "Rosetta 2 n’est pas installé";
 "I giochi Windows sono programmi Intel: per farli girare su Apple Silicon serve Rosetta." = "Les jeux Windows sont des programmes Intel : Apple silicon a besoin de Rosetta pour les exécuter.";
-"Disco della libreria scollegato" = "Disque de la bibliothèque déconnecté";
-"Il disco con la Libreria RMG è stato scollegato mentre un gioco era aperto: ho chiuso il gioco. I progressi non salvati potrebbero essere persi." = "Le disque de la Bibliothèque RMG a été déconnecté pendant qu’un jeu était ouvert : le jeu a été fermé. La progression non sauvegardée peut être perdue.";
 "Cartella" = "Dossier";
 "Disco" = "Disque";
 "Collegamento" = "Connexion";
@@ -564,3 +560,5 @@
 
 /* Nome della sezione (plurale). */
 "sezione.container" = "Conteneurs";
+"Disco scollegato" = "Disque déconnecté";
+"Il disco di un container è stato scollegato mentre un gioco era aperto: ho chiuso il gioco. I progressi non salvati potrebbero essere persi." = "Le disque d’un conteneur a été déconnecté pendant qu’un jeu était ouvert : le jeu a été fermé. La progression non sauvegardée peut être perdue.";

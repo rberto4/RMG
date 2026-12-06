@@ -41,7 +41,7 @@ struct LibraryView: View {
                     } actions: {
                         Button("Aggiungi gioco", systemImage: "plus") { showAdd = true }
                             .buttonStyle(.glassProminent)
-                            .disabled(engines.engines.isEmpty || settings.libraryRoot == nil)
+                            .disabled(engines.engines.isEmpty)
                         if engines.engines.isEmpty {
                             Text("Sto preparando i componenti Windows: un attimo.").font(.caption).foregroundStyle(.secondary)
                         }
@@ -120,7 +120,7 @@ struct LibraryView: View {
                         .pickerStyle(.menu)
                     }
                     Button("Aggiungi gioco", systemImage: "plus") { showAdd = true }
-                        .disabled(engines.engines.isEmpty || settings.libraryRoot == nil)
+                        .disabled(engines.engines.isEmpty)
                 }
             }
         }
@@ -341,7 +341,7 @@ struct GameCard: View {
     @ViewState private var confirmRemove = false
 
     var body: some View {
-        let available = settings.libraryRoot != nil && bottles.bottle(game.bottleID).map(bottles.isAvailable) == true
+        let available = bottles.bottle(game.bottleID).map(bottles.isAvailable) == true
         let running = runner.runningGame(game.id) != nil
         VStack(alignment: .leading, spacing: 10) {
             Button(action: open) {
@@ -433,7 +433,7 @@ struct PlayButton: View {
                     }
                 }
                 .buttonStyle(.glassProminent)
-                .disabled(bottle.map(bottles.isAvailable) != true || engine == nil || settings.libraryRoot == nil || starting)
+                .disabled(bottle.map(bottles.isAvailable) != true || engine == nil || starting)
             }
         }
         .controlSize(large ? .extraLarge : .regular)
@@ -445,7 +445,6 @@ struct PlayButton: View {
     /// Avvia il gioco (anche dal controller). Gli errori sono già scritti per l'utente.
     static func start(_ game: Game, bottles: BottleStore, engines: EngineStore, settings: AppSettings,
                       runner: WineRunner) async throws {
-        guard settings.libraryRoot != nil else { throw RMGError.message(String(localized: "Collega il disco della Libreria RMG per giocare.")) }
         guard let bottle = bottles.bottle(game.bottleID), bottles.isAvailable(bottle) else {
             throw RMGError.message(String(localized: "Il container «\(game.bottleName)» non è disponibile: collega il suo disco."))
         }

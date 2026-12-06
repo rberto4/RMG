@@ -191,16 +191,20 @@ final class WineRunner {
         }
     }
 
-    /// Il disco della libreria è sparito: chiudo tutto quello che girava da lì.
-    func terminateEverything() {
-        for box in processes.values where box.process.isRunning { box.process.terminate() }
-        for pid in serverPIDs.values { kill(pid, SIGTERM) }
+    /// Il disco di questi container è sparito: chiudo quello che girava da lì. Restituisce se c'era qualcosa.
+    @discardableResult
+    func terminate(bottles gone: Set<UUID>) -> Bool {
+        let ids = Set(running.filter { gone.contains($0.bottleID) }.map(\.id))
+        let pids = serverPIDs.filter { gone.contains($0.key) }
+        guard !ids.isEmpty || !pids.isEmpty else { return false }
+        for (id, box) in processes where ids.contains(id) && box.process.isRunning { box.process.terminate() }
+        for pid in pids.values { kill(pid, SIGTERM) }
         Task {
             try? await Task.sleep(for: .seconds(3))
-            for pid in serverPIDs.values { kill(pid, SIGKILL) }
-            serverPIDs.removeAll()
-            for s in running { await endGame(s.id) }
+            for (bottle, pid) in pids { kill(pid, SIGKILL); serverPIDs[bottle] = nil }
+            for s in running where ids.contains(s.id) { await endGame(s.id) }
         }
+        return !ids.isEmpty
     }
 
     // MARK: Avvio

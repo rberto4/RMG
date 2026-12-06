@@ -91,7 +91,7 @@ Puedes tener algunos contenedores en el Mac y otros en un SSD externo.
 - En Ajustes → «Otras ubicaciones para contenedores» añade el otro disco (APFS), o «Usar también este Mac».
 - Abre un contenedor y elige **Mover a…**. RMG copia el contenedor, comprueba la copia y solo después te pregunta si mover el original a la Papelera. Los juegos siguen en la biblioteca.
 - Con un disco desconectado, sus contenedores y juegos siguen visibles como «Disco no conectado» y vuelven a estar disponibles en cuanto lo conectas.
-- Conviene tener la Biblioteca RMG (lista de juegos y portadas) en el Mac: así los juegos de los contenedores del Mac funcionan también sin el SSD.
+- Los juegos de los contenedores del Mac funcionan sin el SSD, aunque la Biblioteca RMG esté en él: el tiempo de juego y los juegos añadidos se guardan en el Mac y vuelven al SSD en cuanto lo conectas.
 
 ## Actualizar D3DMetal
 Cuando Apple publique un nuevo Game Porting Toolkit, descarga el DMG y elige Ajustes → Avanzado → «Actualizar desde Game Porting Toolkit…». RMG guarda la versión actual y con «Restaurar» puedes volver atrás.

@@ -340,7 +340,6 @@
 "Altro" = "More";
 "Apri cartella del gioco" = "Open Game Folder";
 "Altre azioni" = "More actions";
-"Disco non collegato: collega l'SSD della Libreria RMG per giocare." = "Disk not connected: connect the RMG Library SSD to play.";
 "Il container «%@» non esiste più." = "Container “%@” no longer exists.";
 "Il container «%@» è su «%@»: collegalo per giocare." = "Container “%@” is on “%@”: connect it to play.";
 "Rimuovi dalla libreria…" = "Remove from Library…";
@@ -403,7 +402,6 @@
 "Apri scheda" = "Open Page";
 "Ferma" = "Stop";
 "Avvio…" = "Starting…";
-"Collega il disco della Libreria RMG per giocare." = "Connect the RMG Library disk to play.";
 "Il container «%@» non è disponibile: collega il suo disco." = "Container “%@” isn’t available: connect its disk.";
 "Aggiunto da Steam: %@" = "Added from Steam: %@";
 "Aggiunti da Steam: %@" = "Added from Steam: %@";
@@ -494,8 +492,6 @@
 "Schermo intero" = "Full Screen";
 "Rosetta 2 non è installata" = "Rosetta 2 isn’t installed";
 "I giochi Windows sono programmi Intel: per farli girare su Apple Silicon serve Rosetta." = "Windows games are Intel programs: Apple silicon needs Rosetta to run them.";
-"Disco della libreria scollegato" = "Library disk disconnected";
-"Il disco con la Libreria RMG è stato scollegato mentre un gioco era aperto: ho chiuso il gioco. I progressi non salvati potrebbero essere persi." = "The RMG Library disk was disconnected while a game was running: the game was closed. Unsaved progress may be lost.";
 "Cartella" = "Folder";
 "Disco" = "Disk";
 "Collegamento" = "Connection";
@@ -564,3 +560,5 @@
 
 /* Nome della sezione (plurale). */
 "sezione.container" = "Containers";
+"Disco scollegato" = "Disk Disconnected";
+"Il disco di un container è stato scollegato mentre un gioco era aperto: ho chiuso il gioco. I progressi non salvati potrebbero essere persi." = "A container’s disk was disconnected while a game was open, so the game was closed. Unsaved progress may be lost.";

@@ -120,6 +120,7 @@ struct RootView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)) { _ in
             fullScreen = true
             withAnimation(.smooth(duration: 0.4)) { columns = .detailOnly }
+            FullScreenToolbar.makeTransparent()
         }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification)) { _ in
             fullScreen = false
@@ -189,10 +190,10 @@ struct RootView: View {
         } message: {
             Text("I giochi Windows sono programmi Intel: per farli girare su Apple Silicon serve Rosetta.")
         }
-        .alert("Disco della libreria scollegato", isPresented: $libraryLostAlert) {
+        .alert("Disco scollegato", isPresented: $libraryLostAlert) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text("Il disco con la Libreria RMG è stato scollegato mentre un gioco era aperto: ho chiuso il gioco. I progressi non salvati potrebbero essere persi.")
+            Text("Il disco di un container è stato scollegato mentre un gioco era aperto: ho chiuso il gioco. I progressi non salvati potrebbero essere persi.")
         }
     }
 
@@ -213,15 +214,12 @@ struct RootView: View {
     }
 
     private func volumesChanged() {
-        let wasAvailable = settings.libraryRoot != nil
         settings.refresh()
         bottles.reload(settings)
         library.load(settings)
         importGames()
-        if wasAvailable && settings.libraryRoot == nil && !runner.running.isEmpty {
-            runner.terminateEverything()
-            libraryLostAlert = true
-        }
+        let gone = Set(bottles.bottles.filter { !bottles.isAvailable($0) }.map(\.id))
+        if runner.terminate(bottles: gone) { libraryLostAlert = true }
     }
 }
 
@@ -244,3 +242,25 @@ struct StatusBadge: View {
 /// Con i soli Command Line Tools uso il property wrapper `State` classico tramite questo alias.
 /// Quando Xcode è installato si può tornare a scrivere `@State`.
 typealias ViewState<Value> = SwiftUI.State<Value>
+
+/// A schermo intero macOS sposta la barra degli strumenti in una finestra a parte, con uno sfondo grigio suo
+/// che `toolbarBackgroundVisibility` non tocca. Lo rendo trasparente, come nella finestra normale.
+enum FullScreenToolbar {
+    static func makeTransparent() {
+        // La finestra della barra compare durante l'animazione: riprovo per qualche istante.
+        for delay in [0.0, 0.3, 1.0] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                for w in NSApp.windows where String(describing: type(of: w)).contains("ToolbarFullScreenWindow") {
+                    w.isOpaque = false
+                    w.backgroundColor = .clear
+                    if let root = w.contentView { hideBackgrounds(in: root) }
+                }
+            }
+        }
+    }
+
+    private static func hideBackgrounds(in view: NSView) {
+        if String(describing: type(of: view)) == "NSTitlebarBackgroundView" { view.alphaValue = 0 }
+        for sub in view.subviews { hideBackgrounds(in: sub) }
+    }
+}

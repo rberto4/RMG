@@ -261,16 +261,20 @@ struct BottleRow: View {
                 Text(games == 1 ? "1 gioco" : "\(games) giochi").font(.callout).foregroundStyle(.secondary)
                 Text([bottle.launcher?.launcher.name, bottle.file.windows.title].compactMap { $0 }.joined(separator: " · "))
                     .font(.caption).foregroundStyle(.tertiary).lineLimit(1)
-                if settings.containerPlaces.count > 1, let place = settings.place(of: bottle) {
+                if !bottles.isAvailable(bottle) {
+                    Label("Disco non collegato", systemImage: "externaldrive.badge.xmark")
+                        .font(.caption.weight(.semibold)).foregroundStyle(.orange).lineLimit(1)
+                } else if settings.containerPlaces.count > 1, let place = settings.place(of: bottle) {
                     Label(place.title, systemImage: place.volume?.isInternal == false ? "externaldrive" : "laptopcomputer")
-                        .font(.caption).foregroundStyle(.secondary).lineLimit(1).fixedSize()
+                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
+            .layoutPriority(1)
             Spacer(minLength: 0)
             if runner.isActive(bottle) {
                 StatusBadge(text: String(localized: "In esecuzione"), color: .green)
             } else if !bottles.isAvailable(bottle) {
-                StatusBadge(text: String(localized: "Disco non collegato"), color: .orange)
+                EmptyView()
             } else if let installed = bottle.launcher, let engine = engines.engine(bottle.file.engine) {
                 Button {
                     Task {
@@ -289,6 +293,7 @@ struct BottleRow: View {
             }
         }
         .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(.rect)
         .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 22))
         .scaleEffect(hover ? 1.015 : 1)

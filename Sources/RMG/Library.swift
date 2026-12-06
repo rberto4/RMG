@@ -45,10 +45,13 @@ nonisolated struct LibraryFile: Codable, Sendable {
     var games: [Game] = []
     /// Giochi installati che l'utente ha tolto dalla libreria: l'aggiunta automatica non li rimette (vedi `InstalledGames.importKey`).
     var ignoredImports: [String]?
+    /// Solo nella copia sul Mac: modifiche fatte con il disco della libreria scollegato, da riportare sul disco.
+    var pendingSync: Bool?
 }
 
 /// `library.json` vive nella Libreria RMG (così un altro Mac la ritrova). Una copia, con le copertine,
-/// resta in cache sul Mac: i giochi si vedono anche quando l'SSD è scollegato.
+/// resta in cache sul Mac: con l'SSD scollegato si gioca con i container rimasti sul Mac e le modifiche
+/// (tempo di gioco, giochi aggiunti) vanno nella copia, che torna sul disco appena lo si ricollega.
 @Observable
 final class LibraryStore {
     private(set) var games: [Game] = []
@@ -62,34 +65,52 @@ final class LibraryStore {
     static let coverCache = cacheDir.appending(path: "Covers", directoryHint: .isDirectory)
 
     func load(_ settings: AppSettings) {
-        let file = settings.libraryRoot?.appending(path: "library.json")
-        if let file, let data = try? Data(contentsOf: file),
-           let lib = try? BottleStore.decoder.decode(LibraryFile.self, from: data) {
-            games = lib.games
-            ignoredImports = Set(lib.ignoredImports ?? [])
+        let cache = (try? Data(contentsOf: Self.cacheFile)).flatMap { try? BottleStore.decoder.decode(LibraryFile.self, from: $0) }
+        guard let root = settings.libraryRoot else {
+            // Disco scollegato: lavoro sulla copia del Mac.
+            if let cache { games = cache.games; ignoredImports = Set(cache.ignoredImports ?? []) }
+            return
+        }
+        let lib = (try? Data(contentsOf: root.appending(path: "library.json")))
+            .flatMap { try? BottleStore.decoder.decode(LibraryFile.self, from: $0) } ?? LibraryFile()
+        games = lib.games
+        ignoredImports = Set(lib.ignoredImports ?? [])
+        if let cache, cache.pendingSync == true {
+            // Riporto sul disco quello che è cambiato mentre era scollegato: la copia del Mac è più recente.
+            let offline = Set(cache.games.map(\.id))
+            games = cache.games + games.filter { !offline.contains($0.id) }
+            ignoredImports.formUnion(cache.ignoredImports ?? [])
+            copyCachedArt(to: root.appending(path: "Covers", directoryHint: .isDirectory))
+            save(settings)
+        } else {
             writeCache()
-        } else if settings.libraryRoot != nil {
-            games = [] // libreria nuova e vuota
-            ignoredImports = []
-        } else if let data = try? Data(contentsOf: Self.cacheFile),
-                  let lib = try? BottleStore.decoder.decode(LibraryFile.self, from: data) {
-            games = lib.games // disco scollegato: mostro l'ultimo stato noto
         }
     }
 
     func save(_ settings: AppSettings) {
-        guard let root = settings.libraryRoot else { return }
+        guard let root = settings.libraryRoot else { writeCache(pending: true); return }
         try? BottleStore.encoder.encode(file).write(to: root.appending(path: "library.json"), options: .atomic)
         writeCache()
+    }
+
+    /// Copertine create con il disco scollegato: stanno solo nella cache del Mac.
+    private func copyCachedArt(to dir: URL) {
+        Paths.ensure(dir)
+        for name in games.flatMap({ [$0.cover, $0.hero] }).compactMap({ $0 }) where Paths.isPlainFileName(name) {
+            let src = Self.coverCache.appending(path: name), dst = dir.appending(path: name)
+            if Paths.exists(src) && !Paths.exists(dst) { try? FileManager.default.copyItem(at: src, to: dst) }
+        }
     }
 
     private var file: LibraryFile {
         LibraryFile(games: games, ignoredImports: ignoredImports.isEmpty ? nil : ignoredImports.sorted())
     }
 
-    private func writeCache() {
+    private func writeCache(pending: Bool = false) {
         Paths.ensure(Self.cacheDir)
-        try? BottleStore.encoder.encode(file).write(to: Self.cacheFile, options: .atomic)
+        var f = file
+        f.pendingSync = pending ? true : nil
+        try? BottleStore.encoder.encode(f).write(to: Self.cacheFile, options: .atomic)
     }
 
     func game(_ id: UUID?) -> Game? { games.first { $0.id == id } }
@@ -128,7 +149,7 @@ final class LibraryStore {
 
     /// Aggiunge i giochi installati nei container (Steam) che non sono ancora in libreria, con copertina e sfondo.
     func importInstalled(from bottles: [Bottle], settings: AppSettings) async {
-        guard settings.autoImport, settings.libraryRoot != nil, !importing, !bottles.isEmpty else { return }
+        guard settings.autoImport, !importing, !bottles.isEmpty else { return }
         importing = true
         defer { importing = false }
         let known = ignoredImports.union(games.compactMap { InstalledGames.importKey(bottleID: $0.bottleID, exe: $0.exe) })
@@ -137,7 +158,7 @@ final class LibraryStore {
         }.value
         let key = settings.steamGridDBKey
         for f in found {
-            guard let bottle = bottles.first(where: { f.key.hasPrefix($0.id.uuidString + ":") }), settings.libraryRoot != nil,
+            guard let bottle = bottles.first(where: { f.key.hasPrefix($0.id.uuidString + ":") }),
                   !games.contains(where: { InstalledGames.importKey(bottleID: $0.bottleID, exe: $0.exe) == f.key }) else { continue }
             let game = Game(name: f.name, bottleID: bottle.id, bottleName: bottle.name, exe: f.exe)
             games.append(game)
@@ -174,18 +195,18 @@ final class LibraryStore {
 
     /// Salva un'immagine (dati originali) come copertina o sfondo del gioco, nella libreria e nella cache del Mac.
     func setArt(_ data: Data, ext: String, kind: ArtKind, for id: UUID, settings: AppSettings) {
-        guard var g = game(id), let dir = settings.coversDir else { return }
+        guard var g = game(id) else { return }
+        let dir = settings.coversDir // nil con il disco scollegato: per ora solo nella cache
         // Nome nuovo a ogni cambio, così le viste ricaricano l'immagine.
         let name = "\(id.uuidString)-\(kind.rawValue)-\(Int(Date.now.timeIntervalSince1970)).\(ext)"
         let old = kind == .cover ? g.cover : g.hero
-        Paths.ensure(dir)
+        if let dir { Paths.ensure(dir); try? data.write(to: dir.appending(path: name)) }
         Paths.ensure(Self.coverCache)
-        try? data.write(to: dir.appending(path: name))
         try? data.write(to: Self.coverCache.appending(path: name))
         // Vecchia immagine gestita da RMG, non un file dell'utente. Il nome viene da library.json:
         // se non è un semplice nome di file (es. "../…") non lo tocco.
         if let old, Paths.isPlainFileName(old) {
-            try? FileManager.default.removeItem(at: dir.appending(path: old))
+            if let dir { try? FileManager.default.removeItem(at: dir.appending(path: old)) }
             try? FileManager.default.removeItem(at: Self.coverCache.appending(path: old))
         }
         if kind == .cover { g.cover = name } else { g.hero = name }

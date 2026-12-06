@@ -65,7 +65,7 @@ struct GameDetailView: View {
         let backdrop = ArtCache.image(library.artURL(game, .hero, settings: settings)) ?? cover
         let accent = ArtCache.accent(for: coverURL) ?? .accentColor
         let session = runner.runningGame(game.id)
-        let available = settings.libraryRoot != nil && bottle.map(bottles.isAvailable) == true
+        let available = bottle.map(bottles.isAvailable) == true
 
         return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
@@ -111,7 +111,7 @@ struct GameDetailView: View {
                                         Button("Cerca su SteamGridDB") { fetchArt(game) }
                                     }
                                 }
-                                .disabled(settings.libraryRoot == nil || fetching)
+                                .disabled(fetching)
                                 Menu("Altro", systemImage: "ellipsis.circle") {
                                     Button("Apri cartella del gioco", systemImage: "folder") {
                                         if let bottle { NSWorkspace.shared.activateFileViewerSelecting([bottle.driveC.appending(path: game.exe)]) }
@@ -132,9 +132,7 @@ struct GameDetailView: View {
                 .frame(height: 500)
 
                 VStack(alignment: .leading, spacing: 28) {
-                if settings.libraryRoot == nil {
-                    banner("externaldrive.badge.xmark", String(localized: "Disco non collegato: collega l'SSD della Libreria RMG per giocare."), .orange)
-                } else if bottle == nil {
+                if bottle == nil {
                     banner("shippingbox", String(localized: "Il container «\(game.bottleName)» non esiste più."), .orange)
                 } else if let bottle, !bottles.isAvailable(bottle) {
                     banner("externaldrive.badge.xmark", String(localized: "Il container «\(bottle.name)» è su «\(settings.place(of: bottle)?.title ?? "un altro disco")»: collegalo per giocare."), .orange)

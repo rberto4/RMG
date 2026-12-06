@@ -88,13 +88,18 @@ final class BottleStore {
     var createError: String?
     private var createTask: Task<Void, Never>?
 
+    /// Ultimo elenco noto dei container, sul Mac: serve per i dischi scollegati già all'avvio.
+    private static let cacheFile = LibraryStore.cacheDir.appending(path: "bottles.json")
+    private struct Known: Codable { var folder: String; var file: BottleFile }
+
     /// Legge i container da tutti i posti (Libreria RMG e dischi aggiunti).
     /// Per un disco scollegato tiene l'ultimo elenco noto, così giochi e container non spariscono.
     func reload(_ settings: AppSettings) {
+        let known = bottles.isEmpty ? Self.readCache() : bottles
         var found: [Bottle] = []
         for place in settings.containerPlaces {
             guard let dir = place.bottlesDir else {
-                found += bottles.filter { place.contains($0.folder) }
+                found += known.filter { place.contains($0.folder) }
                 continue
             }
             let dirs = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []
@@ -106,11 +111,31 @@ final class BottleStore {
                 return bottle
             }
         }
-        // Lo stesso container in due posti (per esempio una copia lasciata indietro): vale il primo, la Libreria RMG.
+        // Lo stesso container in due cartelle (per esempio una copia lasciata indietro): vale quella raggiungibile
+        // e, tra queste, quella usata per ultima.
+        let used = { (b: Bottle) -> Date in
+            ((try? b.prefix.appending(path: "system.reg").resourceValues(forKeys: [.contentModificationDateKey]))?
+                .contentModificationDate) ?? .distantPast
+        }
+        let ranked = found.map { ($0, isAvailable($0), used($0)) }
+            .sorted { $0.1 != $1.1 ? $0.1 : $0.2 > $1.2 }
+            .map(\.0)
         var seen = Set<UUID>()
-        bottles = found.filter { seen.insert($0.id).inserted }
+        bottles = ranked.filter { seen.insert($0.id).inserted }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         learnLauncherIcons()
+        writeCache()
+    }
+
+    private static func readCache() -> [Bottle] {
+        guard let data = try? Data(contentsOf: cacheFile), let list = try? decoder.decode([Known].self, from: data) else { return [] }
+        return list.map { Bottle(file: $0.file, folder: URL(filePath: $0.folder, directoryHint: .isDirectory)) }
+    }
+
+    private func writeCache() {
+        Paths.ensure(LibraryStore.cacheDir)
+        let list = bottles.map { Known(folder: $0.folder.standardizedFileURL.path, file: $0.file) }
+        try? Self.encoder.encode(list).write(to: Self.cacheFile, options: .atomic)
     }
 
     /// Ricontrolla quali launcher sono installati (dopo un'installazione). Solo controlli di esistenza dei file.
@@ -133,7 +158,7 @@ final class BottleStore {
 
     func save(_ bottle: Bottle) {
         try? Self.encoder.encode(bottle.file).write(to: bottle.folder.appending(path: "bottle.json"), options: .atomic)
-        if let i = bottles.firstIndex(where: { $0.id == bottle.id }) { bottles[i] = bottle }
+        if let i = bottles.firstIndex(where: { $0.id == bottle.id }) { bottles[i] = bottle; writeCache() }
     }
 
     /// Ricorda un programma eseguito nel container, per rilanciarlo senza sceglierlo di nuovo.

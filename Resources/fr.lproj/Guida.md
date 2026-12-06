@@ -91,7 +91,7 @@ Vous pouvez garder certains conteneurs sur le Mac et d’autres sur un SSD exter
 - Dans Réglages → « Autres emplacements pour les conteneurs », ajoutez l’autre disque (APFS), ou « Utiliser aussi ce Mac ».
 - Ouvrez un conteneur et choisissez **Déplacer vers…**. RMG copie le conteneur, vérifie la copie et seulement ensuite vous demande s’il faut placer l’original dans la corbeille. Les jeux restent dans la bibliothèque.
 - Quand un disque est déconnecté, ses conteneurs et ses jeux restent visibles comme « Disque non connecté » et redeviennent disponibles dès que vous le reconnectez.
-- Mieux vaut garder la Bibliothèque RMG (liste des jeux et jaquettes) sur le Mac : ainsi les jeux des conteneurs du Mac fonctionnent même sans le SSD.
+- Les jeux des conteneurs du Mac fonctionnent sans le SSD, même si la Bibliothèque RMG s’y trouve : le temps de jeu et les jeux ajoutés restent sur le Mac et reviennent sur le SSD dès que vous le reconnectez.
 
 ## Mettre à jour D3DMetal
 Quand Apple publie un nouveau Game Porting Toolkit, téléchargez le DMG et choisissez Réglages → Avancé → « Mettre à jour depuis Game Porting Toolkit… ». RMG conserve la version actuelle et « Restaurer » permet de revenir en arrière.
