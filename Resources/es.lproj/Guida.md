@@ -28,7 +28,7 @@ Para otros programas usa «Añadir juego» → «Instalar desde un setup», o Co
 - La primera ventana de algunos launchers queda negra unos segundos: espera antes de cerrarla.
 
 ## Juegos añadidos automáticamente
-Los juegos que instalas con **Steam, Epic Games, GOG Galaxy y Rockstar Games** aparecen solos en la biblioteca, con portada y fondo (fuera de Steam las imágenes vienen de SteamGridDB, si tienes la API key). RMG revisa los contenedores al iniciarse, al volver a RMG y cada minuto, así que también cuando termina una descarga. Si quitas un juego de la biblioteca no se vuelve a añadir (siempre puedes añadirlo a mano). Se desactiva en **Ajustes → Biblioteca**.
+Los juegos que instalas con **Steam, Epic Games, GOG Galaxy y Rockstar Games** aparecen solos en la biblioteca, con portada y fondo (fuera de Steam las imágenes vienen de SteamGridDB, si tienes la API key). RMG revisa los contenedores al iniciarse, al volver a RMG y cada minuto, así que también cuando termina una descarga. Si quitas un juego de la biblioteca no se vuelve a añadir (siempre puedes añadirlo a mano). Se desactiva en **Ajustes → General**.
 
 Los juegos de Epic se inician con el launcher de Epic, como los de Steam. Los de GOG se inician directamente; los de Rockstar con su programa «Play…», que abre el launcher.
 
@@ -74,9 +74,19 @@ Los demás mandos (por ejemplo, un mando de PS2 con adaptador USB o uno genéric
 
 Para probar botones y joysticks dentro de Windows: página del contenedor → **Controller**.
 
+### Big Picture
+Big Picture es RMG a pantalla completa, pensado para la TV y el sofá: fondo grande del juego seleccionado, filas de portadas («Seguir jugando», «Todos los juegos», «Launchers») y textos legibles de lejos.
+- Se abre con **Start** (Menú en Xbox, Options en PlayStation), con el botón de la TV en la biblioteca o con **⇧⌘B**. Select y el botón central se dejan a macOS, que los usa para Apple Games y el menú del modo de juego.
+- Arriba a la derecha aparece la batería del Mac y, si el mando la indica, también la del mando.
+- **Cruceta / joystick**: te mueves entre portadas y filas (también **LB / RB**). **A / ✕** abre la ficha del juego y otra vez **A / ✕** para jugar; **X / □** juega directamente. En los launchers **A / ✕** abre el launcher.
+- **B / ○** (o otra vez **Start**) vuelve atrás y sale de Big Picture. También funciona con el teclado: flechas, Intro, Espacio y Esc.
+- Al cerrar el juego, RMG vuelve a Big Picture.
+
+**Jugar en la TV.** macOS no permite que las apps inicien AirPlay por su cuenta, así que la TV se conecta desde el Mac: Centro de control → **Duplicar pantalla** → elige la TV o el dispositivo AirPlay. Al duplicar la pantalla, Big Picture aparece enseguida en la TV. Si usas la TV como pantalla independiente (o un cable HDMI), RMG te avisa y **Y / △** mueve Big Picture a la otra pantalla; al salir, la ventana vuelve a su sitio. Sin otras pantallas, **Y / △** muestra estos pasos y abre Ajustes → Pantallas. AirPlay añade algo de retardo: para los juegos más rápidos es mejor el cable.
+
 ### Usar RMG con el mando
 Con RMG en primer plano pulsa cualquier botón: aparece la selección y, abajo, la leyenda de botones (con los símbolos de Xbox o PlayStation de tu mando).
-- **LB / RB** (L1 / R1): cambia entre Biblioteca, Contenedores, Guía y Ajustes. **Menú / Options**: pantalla completa.
+- **LB / RB** (L1 / R1): cambia entre Biblioteca, Contenedores, Guía y Ajustes. **Start / Options**: Big Picture.
 - **Biblioteca**: con la cruceta o el joystick izquierdo te mueves entre el juego destacado, «Seguir jugando» y la cuadrícula. **A / ✕** juega, **Y / △** abre la ficha del juego, **X / □** muestra un contenedor cada vez, **B / ○** vuelve a todos.
 - **Contenedores**: **A / ✕** inicia el launcher del contenedor (o abre su página), **Y / △** abre la página. En la página elige «Iniciar», «Cerrar todo» o las herramientas de Windows; **B / ○** vuelve atrás. En los launchers de la configuración guiada **A / ✕** inicia la instalación.
 - **Guía**: arriba y abajo por las secciones. **Ajustes**: arriba y abajo para desplazarte; las opciones se cambian con el ratón.
@@ -90,7 +100,7 @@ Con RMG en primer plano pulsa cualquier botón: aparece la selección y, abajo, 
 
 ## Contenedores en discos distintos
 Puedes tener algunos contenedores en el Mac y otros en un SSD externo.
-- En Ajustes → «Otras ubicaciones para contenedores» añade el otro disco (APFS), o «Usar también este Mac».
+- En Ajustes → «Otros discos para contenedores» añade el otro disco (APFS), o «Usar también este Mac».
 - Abre un contenedor y elige **Mover a…**. RMG copia el contenedor, comprueba la copia y solo después te pregunta si mover el original a la Papelera. Los juegos siguen en la biblioteca.
 - Con un disco desconectado, sus contenedores y juegos siguen visibles como «Disco no conectado» y vuelven a estar disponibles en cuanto lo conectas.
 - Los juegos de los contenedores del Mac funcionan sin el SSD, aunque la Biblioteca RMG esté en él: el tiempo de juego y los juegos añadidos se guardan en el Mac y vuelven al SSD en cuanto lo conectas.

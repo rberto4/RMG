@@ -36,6 +36,10 @@ struct RMGApp: App {
                     .keyboardShortcut("?", modifiers: .command)
                 Button("Benvenuto in RMG…") { nav.showOnboarding = true }
             }
+            CommandGroup(after: .toolbar) {
+                Button(nav.bigPicture ? "Esci da Big Picture" : "Big Picture") { BigPictureMode.toggle(nav) }
+                    .keyboardShortcut("b", modifiers: [.command, .shift])
+            }
         }
 
         Settings {
@@ -62,6 +66,8 @@ final class AppNavigation {
     var showOnboarding = false
     /// Barra laterale nascosta: al suo posto c'è la barra mobile in alto.
     var showsTabs = false
+    /// Big Picture aperta (vedi `BigPictureMode`).
+    var bigPicture = false
 }
 
 struct RootView: View {
@@ -116,6 +122,12 @@ struct RootView: View {
         // Barra del titolo trasparente e senza titolo: la sezione si vede dalla barra laterale o dalla barra mobile.
         .toolbar(removing: .title)
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+        .toolbarVisibility(nav.bigPicture ? .hidden : .automatic, for: .windowToolbar)
+        .overlay {
+            if nav.bigPicture {
+                BigPictureView().transition(.opacity)
+            }
+        }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { adapt(width: $0) }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)) { _ in
             fullScreen = true
@@ -137,8 +149,9 @@ struct RootView: View {
                 // Si stava giocando col controller: torno alla libreria senza bisogno del mouse.
                 if PadNavigator.shared.usingPad { NSApp.activate() }
             }
-            // Comandi validi in tutte le pagine: L1/R1 (LB/RB) cambiano sezione, Menu mette a schermo intero.
-            PadNavigator.shared.setGlobal(always: [PadHint(shoulders: String(localized: "Sezioni")), PadHint(.menu, String(localized: "Schermo intero"))],
+            // Comandi validi in tutte le pagine: L1/R1 (LB/RB) cambiano sezione, Menu (Start/Options) apre la Big Picture.
+            // Select e il tasto centrale restano a macOS (Apple Games e il menu della modalità gioco).
+            PadNavigator.shared.setGlobal(always: [PadHint(shoulders: String(localized: "Sezioni")), PadHint(.menu, String(localized: "Big Picture"))],
                                           idle: [PadHint(.b, String(localized: "Libreria"))]) { c in
                 let order: [SidebarItem] = [.library, .bottles, .guide, .settings]
                 switch c {
@@ -149,7 +162,7 @@ struct RootView: View {
                 case .press(.b):
                     nav.selection = .library
                 case .press(.menu):
-                    NSApp.keyWindow?.toggleFullScreen(nil)
+                    BigPictureMode.open(nav)
                 default:
                     return false
                 }
@@ -179,7 +192,7 @@ struct RootView: View {
         }
         .onChange(of: bottles.bottles) { runner.watch(bottles.bottles) }
         .onChange(of: engines.engines) { PadNavigator.shared.setUp(engine: engines.engine(settings.defaultEngine)) }
-        .overlay(alignment: .bottom) { PadLegend().animation(.smooth(duration: 0.25), value: PadNavigator.shared.usingPad) }
+        .overlay(alignment: .bottom) { PadLegend(large: nav.bigPicture).animation(.smooth(duration: 0.25), value: PadNavigator.shared.usingPad) }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in importGames() }
         .onChange(of: settings.autoImport) { importGames() }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didMountNotification)) { _ in volumesChanged() }

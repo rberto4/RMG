@@ -411,7 +411,7 @@ struct ControllersSection: View {
         } header: {
             Text("Controller")
         } footer: {
-            Text("I controller Xbox, PlayStation e Switch funzionano da soli: i giochi li vedono come un controller Xbox. Gli altri, per esempio un pad PS2 con adattatore USB, si configurano una volta qui e valgono in tutti i container.")
+            Text("Xbox, PlayStation e Switch funzionano da soli. Gli altri si configurano una volta qui e valgono in tutti i container.")
         }
         .onAppear { monitor.start(engine: engines.engine(settings.defaultEngine)) }
         .onDisappear { monitor.stop() }

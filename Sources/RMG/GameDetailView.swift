@@ -49,7 +49,7 @@ struct GameDetailView: View {
             }
         case .press(.b):
             dismiss()
-        case .press(.menu), .press(.lb), .press(.rb):
+        case .press(.menu), .press(.lb), .press(.rb), .press(.view), .press(.guide):
             return false
         default:
             break

@@ -29,6 +29,7 @@
 - **The right graphics, automatically.** D3DMetal for modern DirectX 11/12 games, DXVK and DXMT for older ones and launchers. Switch per game, instantly.
 - **Fixes, not error codes.** When a game quits, RMG reads the log and offers a one-click fix. Anti-cheat is detected and explained up front.
 - **Controllers.** Xbox, PlayStation and Switch pads just work; anything else is set up once. Browse and launch from the couch.
+- **Big Picture.** A full-screen, controller-first mode for the TV: big artwork, rows of covers, one button to play. Mirror to an AirPlay TV, or send it to another display with one button.
 - **Safe by design.** Nothing is deleted without your confirmation, and everything goes to the Trash.
 - **Speaks your language.** English, Italiano, Español and Français.
 
@@ -75,7 +76,6 @@ Technical notes: [docs/ARCHITETTURA.md](docs/ARCHITETTURA.md).
 - [ ] Clone a container with just its launcher (one sign-in, multiple disks)
 - [ ] Install a program into several containers at once
 - [ ] Controller Guide-button panel and battery level
-- [ ] Big-screen couch mode
 - [ ] iCloud save backup
 - [ ] Shortcuts, widgets and menu bar
 - [ ] Signed and notarized 0.1 release

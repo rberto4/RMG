@@ -107,6 +107,8 @@ final class WineRunner {
         var stoppedByUser = false
         /// Gioco avviato tramite un launcher (Steam): fino a questo momento aspetto che compaia.
         var waitUntil: Date?
+        /// Il gioco non è comparso in tempo: se compare più tardi (Steam lento ad aprirsi) la sessione riprende.
+        var timedOut = false
         /// A fine gioco il launcher resta aperto (Steam sincronizza i salvataggi nel cloud dopo la chiusura).
         var keepsLauncher = false
 
@@ -155,7 +157,7 @@ final class WineRunner {
         }
         if active != activeBottles { activeBottles = active }
         startedHere.formIntersection(active)
-        if !checkingGames, running.contains(where: { $0.processExited }) {
+        if !checkingGames, running.contains(where: { $0.processExited }) || !late.isEmpty {
             checkingGames = true
             Task { await checkGames(); checkingGames = false }
         }
@@ -163,17 +165,35 @@ final class WineRunner {
 
     /// Un gioco è ancora in corso finché gira un processo Windows dalla sua cartella
     /// (es. PlayGTAV.exe termina ma GTA5_Enhanced.exe continua).
+    /// Giochi dati per non partiti negli ultimi 15 minuti: se compaiono adesso li riprendo.
+    private var late: [Session] {
+        sessions.filter { $0.timedOut && ($0.ended ?? .distantPast) > .now - 900 }
+    }
+
     private func checkGames() async {
         let commands = await Shell.capture(URL(filePath: "/bin/ps"), ["-axo", "command="])
             .split(separator: "\n").map { $0.lowercased() }
-        for s in running where s.processExited {
+        func alive(_ s: Session) -> Bool {
             let dir = (s.windowsDir ?? "").lowercased()
-            let alive = !dir.isEmpty && commands.contains { $0.hasPrefix(dir) }
-            if alive {
+            return !dir.isEmpty && commands.contains { $0.hasPrefix(dir) }
+        }
+        // Il gioco è partito dopo l'attesa: la sessione riprende (e Ferma torna a funzionare).
+        for s in late where alive(s) && runningGame(s.gameID ?? UUID()) == nil {
+            guard let i = sessions.firstIndex(where: { $0.id == s.id }) else { continue }
+            sessions[i].ended = nil
+            sessions[i].timedOut = false
+            sessions[i].waitUntil = nil
+        }
+        for s in running where s.processExited {
+            if alive(s) {
                 // Il gioco c'è: da qui in poi la sessione finisce quando si chiude.
                 if s.waitUntil != nil, let i = sessions.firstIndex(where: { $0.id == s.id }) { sessions[i].waitUntil = nil }
             } else if let wait = s.waitUntil, wait > .now {
                 continue // Steam lo sta ancora avviando
+            } else if s.waitUntil != nil, let i = sessions.firstIndex(where: { $0.id == s.id }) {
+                // Mai comparso: niente tempo di gioco né diagnostica, ma se compare più tardi lo riprendo.
+                sessions[i].ended = .now
+                sessions[i].timedOut = true
             } else {
                 await endGame(s.id)
             }
@@ -328,7 +348,7 @@ final class WineRunner {
             try await launch([steam.steamExe.path, "-applaunch", steam.appID] + game.argumentList, title: game.name,
                              in: bottle, engine: engine, settings: game.settings ?? bottle.file.settings,
                              cwd: steam.steamExe.deletingLastPathComponent(), game: game,
-                             viaLauncher: (windowsDir(steam.installDir, in: bottle), 120))
+                             viaLauncher: (windowsDir(steam.installDir, in: bottle), 300))
             return
         }
         if let epic = Launchers.launcher("epic"), let launcher = Launchers.program(of: epic, in: bottle),
@@ -340,7 +360,7 @@ final class WineRunner {
                              + ["com.epicgames.launcher://apps/\(manifest.appID)?action=launch&silent=true"],
                              title: game.name, in: bottle, engine: engine, settings: game.settings ?? bottle.file.settings,
                              cwd: launcher.deletingLastPathComponent(), game: game,
-                             viaLauncher: (windowsDir(manifest.installDir, in: bottle), 120))
+                             viaLauncher: (windowsDir(manifest.installDir, in: bottle), 300))
             return
         }
         try await launch([exe.path] + game.argumentList, title: game.name, in: bottle, engine: engine,

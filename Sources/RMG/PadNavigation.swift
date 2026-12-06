@@ -6,6 +6,8 @@ import SwiftUI
 /// I tasti usati per muoversi in RMG, nella disposizione standard (A in basso, B a destra, X a sinistra, Y in alto).
 enum PadButton: Hashable, Sendable {
     case a, b, x, y, lb, rb, menu
+    /// Select / View / Share (a sinistra di Start) e il tasto centrale (Xbox, PS), che non tutti hanno.
+    case view, guide
 
     /// Numero del tasto nella disposizione standard di SDL.
     init?(sdl: Int) {
@@ -14,6 +16,8 @@ enum PadButton: Hashable, Sendable {
         case 1: self = .b
         case 2: self = .x
         case 3: self = .y
+        case 4: self = .view
+        case 5: self = .guide
         case 6: self = .menu
         case 9: self = .lb
         case 10: self = .rb
@@ -49,6 +53,8 @@ enum PadStyle: Sendable {
         case (.playstation, .lb): "l1.rectangle.roundedbottom.fill"
         case (.playstation, .rb): "r1.rectangle.roundedbottom.fill"
         case (_, .menu): "line.3.horizontal.circle.fill"
+        case (_, .view): "rectangle.on.rectangle.circle.fill"
+        case (_, .guide): "house.circle.fill"
         }
     }
 }
@@ -80,7 +86,7 @@ final class PadNavigator {
     private(set) var hints: [PadHint] = []
 
     /// Pagine che ricevono i comandi: l'ultima registrata (quella più in alto) li riceve.
-    @ObservationIgnored private var handlers: [(id: UUID, hints: [PadHint], handle: (PadCommand) -> Bool)] = []
+    @ObservationIgnored private var handlers: [(id: UUID, hints: [PadHint], exclusive: Bool, handle: (PadCommand) -> Bool)] = []
     @ObservationIgnored private var process: Process?
     @ObservationIgnored private var reader: Task<Void, Never>?
     @ObservationIgnored private var repeater: Task<Void, Never>?
@@ -127,9 +133,10 @@ final class PadNavigator {
 
     // MARK: Pagine
 
-    func register(_ id: UUID, hints: [PadHint], handle: @escaping (PadCommand) -> Bool) {
+    /// `exclusive`: la pagina copre tutto (Big Picture): niente comandi né legenda globali sotto di lei.
+    func register(_ id: UUID, hints: [PadHint], exclusive: Bool = false, handle: @escaping (PadCommand) -> Bool) {
         handlers.removeAll { $0.id == id }
-        handlers.append((id, hints, handle))
+        handlers.append((id, hints, exclusive, handle))
         refreshHints()
     }
 
@@ -163,7 +170,8 @@ final class PadNavigator {
     private func refreshHints() {
         let page = handlers.last?.hints ?? []
         let used = Set(page.map(\.key))
-        var new = page + (global?.always ?? []).filter { !used.contains($0.key) }
+        var new = page
+        if handlers.last?.exclusive != true { new += (global?.always ?? []).filter { !used.contains($0.key) } }
         if handlers.isEmpty { new += global?.idle ?? [] }
         if new != hints { hints = new }
     }
@@ -301,7 +309,9 @@ final class PadNavigator {
     }
 
     private func dispatch(_ c: PadCommand) {
-        for h in handlers.reversed() where h.handle(c) { return }
+        for h in handlers.reversed() {
+            if h.handle(c) || h.exclusive { return }
+        }
         _ = global?.handle(c)
     }
 
@@ -310,7 +320,8 @@ final class PadNavigator {
     func debugInject(_ name: String) {
         let map: [String: PadCommand] = ["up": .up, "down": .down, "left": .left, "right": .right,
                                          "a": .press(.a), "b": .press(.b), "x": .press(.x), "y": .press(.y),
-                                         "lb": .press(.lb), "rb": .press(.rb), "menu": .press(.menu)]
+                                         "lb": .press(.lb), "rb": .press(.rb), "menu": .press(.menu),
+                                         "view": .press(.view), "guide": .press(.guide)]
         guard let c = map[name] else { return }
         connected = true
         if !usingPad { usingPad = true }
@@ -322,13 +333,14 @@ final class PadNavigator {
 
 extension View {
     /// La pagina riceve i comandi del controller finché è visibile. `handle` restituisce false per i comandi che non usa.
-    func padControls(hints: [PadHint], handle: @escaping (PadCommand) -> Bool) -> some View {
-        modifier(PadControlsModifier(hints: hints, handle: handle))
+    func padControls(hints: [PadHint], exclusive: Bool = false, handle: @escaping (PadCommand) -> Bool) -> some View {
+        modifier(PadControlsModifier(hints: hints, exclusive: exclusive, handle: handle))
     }
 }
 
 private struct PadControlsModifier: ViewModifier {
     let hints: [PadHint]
+    let exclusive: Bool
     let handle: (PadCommand) -> Bool
     @ViewState private var id = UUID()
 
@@ -336,7 +348,7 @@ private struct PadControlsModifier: ViewModifier {
         // Ogni nuova versione della vista porta azioni aggiornate: le passo al navigatore (senza invalidare niente).
         let _ = PadNavigator.shared.updateHandler(id, handle: handle)
         content
-            .onAppear { PadNavigator.shared.register(id, hints: hints, handle: handle) }
+            .onAppear { PadNavigator.shared.register(id, hints: hints, exclusive: exclusive, handle: handle) }
             .onDisappear { PadNavigator.shared.unregister(id) }
             .onChange(of: hints) { PadNavigator.shared.updateHints(id, hints: hints) }
     }
@@ -371,10 +383,13 @@ extension View {
 // MARK: - Legenda
 
 struct PadLegend: View {
+    /// Più grande, per la TV (Big Picture).
+    var large = false
+
     var body: some View {
         let pad = PadNavigator.shared
         if pad.connected && pad.usingPad && !pad.hints.isEmpty {
-            HStack(spacing: 22) {
+            HStack(spacing: large ? 32 : 22) {
                 ForEach(pad.hints, id: \.self) { hint in
                     HStack(spacing: 7) {
                         switch hint.key {
@@ -388,13 +403,13 @@ struct PadLegend: View {
                     }
                 }
             }
-            .font(.callout.weight(.semibold))
+            .font(large ? .title2.weight(.semibold) : .callout.weight(.semibold))
             .imageScale(.large)
             .fixedSize() // mai etichette troncate, anche mentre la legenda cambia
-            .padding(.horizontal, 22)
-            .padding(.vertical, 11)
+            .padding(.horizontal, large ? 30 : 22)
+            .padding(.vertical, large ? 15 : 11)
             .glassEffect(.regular, in: .capsule)
-            .padding(.bottom, 18)
+            .padding(.bottom, large ? 30 : 18)
             .transition(.move(edge: .bottom).combined(with: .opacity))
         }
     }

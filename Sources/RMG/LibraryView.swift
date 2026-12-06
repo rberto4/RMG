@@ -7,6 +7,7 @@ struct LibraryView: View {
     @Environment(AppSettings.self) private var settings
     @Environment(EngineStore.self) private var engines
     @Environment(WineRunner.self) private var runner
+    @Environment(AppNavigation.self) private var nav
     @ViewState private var path: [UUID] = []
     @ViewState private var query = ""
     @ViewState private var bottleFilter: UUID?
@@ -122,6 +123,11 @@ struct LibraryView: View {
                     Button("Aggiungi gioco", systemImage: "plus") { showAdd = true }
                         .disabled(engines.engines.isEmpty)
                 }
+                ToolbarSpacer(.fixed)
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Big Picture", systemImage: "tv") { BigPictureMode.open(nav) }
+                        .help("Big Picture: RMG a tutto schermo, da usare col controller (⇧⌘B)")
+                }
             }
         }
         .sheet(isPresented: $showAdd) {
@@ -182,7 +188,7 @@ extension LibraryView {
         // Prima mossa (o selezione sparita): parto dal primo elemento.
         guard let current = focus, let r = rows.firstIndex(where: { $0.contains(current) }),
               let col = rows[r].firstIndex(of: current) else {
-            if [.press(.menu), .press(.lb), .press(.rb), .press(.b)].contains(c) { return false }
+            if [.press(.menu), .press(.lb), .press(.rb), .press(.b), .press(.view), .press(.guide)].contains(c) { return false }
             focus = rows[0][0]
             return true
         }
@@ -211,7 +217,7 @@ extension LibraryView {
             query = ""
             bottleFilter = nil
             focus = nil
-        case .press(.lb), .press(.rb), .press(.menu):
+        case .press(.lb), .press(.rb), .press(.menu), .press(.view), .press(.guide):
             return false
         }
         return true

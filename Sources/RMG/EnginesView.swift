@@ -33,10 +33,26 @@ struct ComponentsSection: View {
             if let error = engines.importError {
                 Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
             }
+            LabeledContent("Rosetta 2") {
+                if Rosetta.isInstalled {
+                    StatusBadge(text: String(localized: "Installata"), color: .green)
+                } else {
+                    Button("Installa Rosetta") { Task { _ = await Rosetta.install() } }
+                }
+            }
+            LabeledContent("Cartelle") {
+                HStack {
+                    Button("Dati dell'app") { NSWorkspace.shared.activateFileViewerSelecting([Paths.appSupport]) }
+                    Button("Log") {
+                        Paths.ensure(Paths.logs)
+                        NSWorkspace.shared.activateFileViewerSelecting([Paths.logs])
+                    }
+                }
+            }
         } header: {
             Text("Avanzate")
         } footer: {
-            Text("Quando Apple pubblica un nuovo Game Porting Toolkit, scegli il suo DMG per aggiornare la grafica. La versione attuale viene salvata e puoi tornare indietro.")
+            Text("Per aggiornare la grafica scegli il DMG di un nuovo Game Porting Toolkit di Apple: la versione attuale resta salvata.")
         }
     }
 
