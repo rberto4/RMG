@@ -14,7 +14,11 @@ struct SettingsView: View {
     @ViewState private var moveTarget: LogRef?
     @ViewState private var spotlightExcluded = false
 
+    /// Sezione raggiunta con il controller (si scorre una sezione alla volta).
+    @ViewState private var padSection = 0
+
     var body: some View {
+        ScrollViewReader { proxy in
         Form {
             Section {
                 LabeledContent("Cartella") {
@@ -39,9 +43,9 @@ struct SettingsView: View {
                 }
                 LabeledContent("Stato") {
                     if settings.libraryRoot != nil {
-                        StatusBadge(text: "Disponibile", color: .green)
+                        StatusBadge(text: String(localized: "Disponibile"), color: .green)
                     } else {
-                        StatusBadge(text: "Disco non collegato", color: .orange)
+                        StatusBadge(text: String(localized: "Disco non collegato"), color: .orange)
                     }
                 }
                 HStack {
@@ -62,14 +66,15 @@ struct SettingsView: View {
             } footer: {
                 Text("La Libreria RMG contiene container, giochi e copertine. Può stare su un SSD esterno formattato APFS.")
             }
+            .id(0)
 
-            OtherPlacesSection()
+            OtherPlacesSection().id(1)
 
             if let volume, !volume.isInternal {
                 Section {
                     LabeledContent("Spotlight") {
                         if spotlightExcluded {
-                            StatusBadge(text: "Escluso", color: .green)
+                            StatusBadge(text: String(localized: "Escluso"), color: .green)
                         } else {
                             Button("Escludi il disco da Spotlight") { excludeFromSpotlight(volume) }
                         }
@@ -77,7 +82,18 @@ struct SettingsView: View {
                 } footer: {
                     Text("Spotlight indicizzerebbe migliaia di file dei giochi rallentando il disco. L'esclusione vale per tutto il disco «\(volume.name)».")
                 }
+                .id(2)
             }
+
+            Section {
+                Toggle("Aggiungi da sola i giochi installati con Steam",
+                       isOn: Binding(get: { settings.autoImport }, set: { settings.autoImport = $0 }))
+            } header: {
+                Text("Libreria")
+            } footer: {
+                Text("RMG controlla i container con Steam e aggiunge alla libreria i giochi installati, con copertina e sfondo (dal sito di Steam si chiede solo il numero del gioco). Un gioco tolto dalla libreria non viene riaggiunto.")
+            }
+            .id(7)
 
             Section {
                 SecureField("API key", text: Binding(get: { settings.steamGridDBKey }, set: { settings.steamGridDBKey = $0 }),
@@ -87,13 +103,14 @@ struct SettingsView: View {
             } footer: {
                 Text("Con una API key gratuita di SteamGridDB (steamgriddb.com → Preferenze → API) RMG scarica copertine e sfondi. A SteamGridDB viene inviato solo il nome del gioco.")
             }
+            .id(3)
 
-            ControllersSection()
+            ControllersSection().id(4)
 
             Section("Sistema") {
                 LabeledContent("Rosetta 2") {
                     if Rosetta.isInstalled {
-                        StatusBadge(text: "Installata", color: .green)
+                        StatusBadge(text: String(localized: "Installata"), color: .green)
                     } else {
                         Button("Installa Rosetta") { Task { _ = await Rosetta.install() } }
                     }
@@ -108,8 +125,20 @@ struct SettingsView: View {
                     }
                 }
             }
+            .id(5)
 
-            ComponentsSection()
+            ComponentsSection().id(6)
+        }
+        .onChange(of: padSection) { _, new in
+            withAnimation(.smooth(duration: 0.3)) { proxy.scrollTo(new, anchor: .top) }
+        }
+        }
+        .padControls(hints: [PadHint(dpad: String(localized: "Scorri"))]) { c in
+            guard c == .up || c == .down else { return false }
+            let ids = [0, 1] + (volume.map { $0.isInternal ? [] : [2] } ?? []) + [7, 3, 4, 5, 6]
+            let i = ids.firstIndex(of: padSection) ?? 0
+            padSection = ids[min(max(i + (c == .up ? -1 : 1), 0), ids.count - 1)]
+            return true
         }
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
@@ -137,7 +166,7 @@ struct SettingsView: View {
             }
             Button("Annulla", role: .cancel) { blockedReason = nil }
         } message: {
-            Text((blockedReason ?? "") + "\n\nPuoi inizializzarlo in APFS con Utility Disco. Attenzione: inizializzare cancella tutto il contenuto del disco, quindi prima sposta altrove quello che ti serve.")
+            Text((blockedReason ?? "") + String(localized: "\n\nPuoi inizializzarlo in APFS con Utility Disco. Attenzione: inizializzare cancella tutto il contenuto del disco, quindi prima sposta altrove quello che ti serve."))
         }
         .alert("Disco APFS sensibile alle maiuscole", isPresented: .constant(caseSensitiveCandidate != nil)) {
             Button("Usa comunque") {
@@ -210,7 +239,7 @@ struct OtherPlacesSection: View {
                 LabeledContent {
                     HStack {
                         if !place.isAvailable {
-                            StatusBadge(text: "Disco non collegato", color: .orange)
+                            StatusBadge(text: String(localized: "Disco non collegato"), color: .orange)
                         } else if let vol = place.volume {
                             Text("\(Paths.bytes(vol.freeBytes)) liberi").foregroundStyle(.secondary).monospacedDigit()
                         }
@@ -262,10 +291,10 @@ struct OtherPlacesSection: View {
     }
 
     private func choose() {
-        guard let (url, vol) = LibraryFolderPanel.choose(message: "Scegli un disco (o una cartella) dove tenere altri container.",
+        guard let (url, vol) = LibraryFolderPanel.choose(message: String(localized: "Scegli un disco (o una cartella) dove tenere altri container."),
                                                          rootFolder: "RMG Container") else { return }
         switch vol.verdict {
-        case .blocked(let reason): problem = reason + " Puoi inizializzarlo in APFS con Utility Disco (cancella tutto il contenuto del disco)."
+        case .blocked(let reason): problem = reason + String(localized: " Puoi inizializzarlo in APFS con Utility Disco (cancella tutto il contenuto del disco).")
         case .caseSensitive: caseSensitiveCandidate = url
         case .ok: add(url)
         }
@@ -284,13 +313,13 @@ struct OtherPlacesSection: View {
 
 /// Pannello per scegliere la cartella della Libreria RMG (Impostazioni e primo avvio).
 enum LibraryFolderPanel {
-    static func choose(message: String = "Scegli dove tenere la Libreria RMG (container, giochi, copertine).",
+    static func choose(message: String = String(localized: "Scegli dove tenere la Libreria RMG (container, giochi, copertine)."),
                        rootFolder: String = "RMG Library") -> (URL, VolumeInfo)? {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.canCreateDirectories = true
-        panel.prompt = "Usa questa cartella"
+        panel.prompt = String(localized: "Usa questa cartella")
         panel.message = message
         guard panel.runModal() == .OK, var url = panel.url, let vol = VolumeInfo.of(url) else { return nil }
         // Se scelgo la radice di un disco, creo una cartella dedicata.
@@ -320,7 +349,7 @@ struct MoveLibrarySheet: View {
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 6) {
                 GridRow { Text("Da").foregroundStyle(.secondary); Text(settings.libraryURL.path).lineLimit(1).truncationMode(.middle) }
                 GridRow { Text("A").foregroundStyle(.secondary); Text(destination.path).lineLimit(1).truncationMode(.middle) }
-                GridRow { Text("Dimensione").foregroundStyle(.secondary); Text(size.map(Paths.bytes) ?? "calcolo…") }
+                GridRow { Text("Dimensione").foregroundStyle(.secondary); Text(size.map(Paths.bytes) ?? String(localized: "calcolo…")) }
                 GridRow {
                     Text("Spazio libero").foregroundStyle(.secondary)
                     Text(VolumeInfo.of(destination.deletingLastPathComponent()).map { Paths.bytes($0.freeBytes) } ?? "?")
@@ -332,7 +361,7 @@ struct MoveLibrarySheet: View {
                 Label("Chiudi prima i giochi e i programmi in esecuzione.", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
             }
             if let job {
-                CopyProgressView(job: job, doneText: job.move ? "Libreria spostata." : "Copia verificata: ora RMG usa la nuova posizione.")
+                CopyProgressView(job: job, doneText: job.move ? String(localized: "Libreria spostata.") : String(localized: "Copia verificata: ora RMG usa la nuova posizione."))
             } else {
                 Text(CopyJob.sameVolume(settings.libraryURL, destination)
                      ? "Stesso disco: lo spostamento è istantaneo."

@@ -9,7 +9,7 @@ struct BottleSettingsForm: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionLabel(title: "Impostazioni")
+            SectionLabel(title: String(localized: "Impostazioni"))
             RunSettingsSections(
                 value: Binding(
                     get: { bottle.file.settings },
@@ -79,23 +79,23 @@ struct RunSettingsSections: View {
             .fixedSize()
         }
         if cards { Divider() }
-        toggle("Mostra FPS", $value.metalHUD, "Mostra FPS e uso della GPU sopra il gioco.")
+        toggle(String(localized: "Mostra FPS"), $value.metalHUD, String(localized: "Mostra FPS e uso della GPU sopra il gioco."))
         if showRetina {
             if cards { Divider() }
-            toggle("Modalità Retina", $value.retina, "Risoluzione piena dello schermo: più nitido, ma più pesante.")
+            toggle(String(localized: "Modalità Retina"), $value.retina, String(localized: "Risoluzione piena dello schermo: più nitido, ma più pesante."))
         }
     }
 
     private var advanced: some View {
         DisclosureGroup(isExpanded: $showAdvanced) {
             VStack(alignment: .leading, spacing: 12) {
-                toggle("ESync", $value.esync, "Sincronizzazione veloce tra i thread: meno carico sulla CPU.")
-                toggle("MSync", $value.msync, "Come ESync ma basato sulle porte Mach di macOS: di solito il più veloce.")
-                toggle("Advertise AVX", $value.advertiseAVX, "Fa credere ai giochi che la CPU abbia AVX: serve a molti titoli recenti.")
+                toggle("ESync", $value.esync, String(localized: "Sincronizzazione veloce tra i thread: meno carico sulla CPU."))
+                toggle("MSync", $value.msync, String(localized: "Come ESync ma basato sulle porte Mach di macOS: di solito il più veloce."))
+                toggle(String(localized: "Advertise AVX"), $value.advertiseAVX, String(localized: "Fa credere ai giochi che la CPU abbia AVX: serve a molti titoli recenti."))
                 if value.renderer == .d3dmetal {
-                    toggle("MetalFX al posto di DLSS (sperimentale)", $value.metalFX, "MetalFX presentato ai giochi come se fosse DLSS. Su macOS 27 può far chiudere subito il gioco: lascialo spento se non sai che serve.")
+                    toggle(String(localized: "MetalFX al posto di DLSS (sperimentale)"), $value.metalFX, String(localized: "MetalFX presentato ai giochi come se fosse DLSS. Su macOS 27 può far chiudere subito il gioco: lascialo spento se non sai che serve."))
                 }
-                toggle("Modalità diagnostica", $value.diagnostic, "Log più dettagliati. Lascialo spento per giocare.")
+                toggle(String(localized: "Modalità diagnostica"), $value.diagnostic, String(localized: "Log più dettagliati. Lascialo spento per giocare."))
                 Divider()
                 Text("Variabili d'ambiente, una per riga: NOME=valore").font(.caption).foregroundStyle(.secondary)
                 TextEditor(text: $envText)

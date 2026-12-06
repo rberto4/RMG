@@ -27,6 +27,13 @@ Per gli altri programmi usa «Aggiungi gioco» → «Installa da un setup», opp
 - RMG conserva una copia dei setup (fino a 2 GB) per poterli rilanciare con «Reinstalla».
 - La prima finestra di alcuni launcher resta nera per qualche secondo: aspetta prima di chiuderla.
 
+## Giochi di Steam
+I giochi che installi con Steam compaiono da soli nella libreria, con copertina e sfondo: RMG controlla i container con Steam all'avvio, quando torni su RMG e ogni minuto, quindi anche quando un download finisce. Se togli un gioco dalla libreria non viene riaggiunto (puoi sempre aggiungerlo a mano). L'aggiunta automatica si spegne in **Impostazioni → Libreria**.
+
+I giochi di Steam partono solo tramite Steam: con «Gioca» RMG li fa avviare a Steam, aprendolo se è chiuso. Gli argomenti del gioco vengono passati a Steam.
+
+Se il gioco usa Easy Anti-Cheat (cartella `EasyAntiCheat` accanto al gioco), Steam avvierebbe l'anti-cheat, che su Mac non funziona e blocca tutto («anti-cheat mancante» o simili). In questo caso RMG apre Steam e prova ad avviare direttamente il gioco senza anti-cheat: se funziona si gioca offline. Alcuni giochi però controllano di essere partiti con l'anti-cheat e si fanno riavviare da Steam: allora compare l'errore dell'anti-cheat e su Mac non c'è modo di giocarli. Aggiungi alla libreria l'eseguibile del gioco o quello nella cartella principale: RMG trova da solo quello giusto.
+
 ## Giochi che partono da un launcher
 Quando aggiungi il gioco scegli l'eseguibile che si trova nella **cartella del gioco** e che lo avvia (spesso si chiama «Play…» o «Launcher»). Di solito apre il launcher in versione ridotta e poi il gioco.
 - RMG considera il gioco aperto finché gira un programma della sua cartella: il tempo di gioco è giusto anche se il primo eseguibile si chiude subito.
@@ -52,7 +59,7 @@ Apri il container e, in «Setup conservati», premi «Reinstalla» sul setup del
 ## Anti-cheat
 RMG riconosce gli anti-cheat dai loro file e te lo dice nella scheda del gioco.
 - **A livello kernel** (Vanguard, Ricochet, EA Javelin, FACEIT…): il gioco non può funzionare su Mac.
-- **BattlEye ed Easy Anti-Cheat**: l'online è quasi sempre bloccato. Il single player funziona se l'anti-cheat si può disattivare, di solito nelle impostazioni del launcher o con un argomento di avvio indicato dallo sviluppatore.
+- **BattlEye ed Easy Anti-Cheat**: l'online è quasi sempre bloccato. Il single player funziona se l'anti-cheat si può disattivare, di solito nelle impostazioni del launcher o con un argomento di avvio indicato dallo sviluppatore. Per i giochi di Steam con Easy Anti-Cheat RMG lo salta da solo (vedi «Giochi di Steam»).
 
 ## Impostazioni grafiche dentro il gioco
 Se il gioco permette di scegliere fra **DirectX 12** e **Vulkan**, scegli DirectX 12: con D3DMetal va su Metal direttamente, mentre Vulkan passa da MoltenVK ed è più lento.
@@ -64,6 +71,14 @@ I controller Xbox, PlayStation (DualShock 4, DualSense) e Switch Pro funzionano 
 Gli altri controller (per esempio un pad PS2 con adattatore USB o un pad generico) si configurano una volta in **Impostazioni → Controller**: premi «Configura…» e poi i tasti che RMG chiede. Se il pad ha un tasto «Analog», accendilo prima di iniziare. La configurazione vale per tutti i container. Se un container è già acceso (per esempio Steam), chiudilo e riaprilo.
 
 Per provare tasti e levette dentro Windows: pagina del container → **Controller**.
+
+### Usare RMG con il controller
+Con RMG in primo piano premi un tasto qualsiasi: compare la selezione e, in basso, la legenda dei tasti (con i simboli Xbox o PlayStation del tuo controller).
+- **LB / RB** (L1 / R1): passa tra Libreria, Container, Guida e Impostazioni. **Menu / Options**: schermo intero.
+- **Libreria**: con la croce o la levetta sinistra ti sposti tra gioco in primo piano, «Continua a giocare» e la griglia. **A / ✕** gioca, **Y / △** apre la scheda del gioco, **X / □** mostra un container alla volta, **B / ○** torna a tutti.
+- **Container**: **A / ✕** avvia il launcher del container (o apre la sua pagina), **Y / △** apre la pagina. Nella pagina scegli «Avvia», «Chiudi tutto» o gli strumenti di Windows; **B / ○** torna indietro. Sui launcher della configurazione guidata **A / ✕** avvia l'installazione.
+- **Guida**: su e giù per le sezioni. **Impostazioni**: su e giù per scorrere; le opzioni si cambiano col mouse.
+- Quando chiudi il gioco, RMG torna in primo piano da solo. Se tocchi il mouse la selezione sparisce.
 
 ## Prestazioni
 - Tieni la Libreria RMG su un disco APFS veloce (interno, Thunderbolt o USB 3.1 da 10 Gb/s).

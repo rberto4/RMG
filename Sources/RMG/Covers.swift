@@ -31,9 +31,9 @@ nonisolated enum SteamGridDB {
     @concurrent
     static func fetch(name: String, key: String) async throws -> (cover: Data?, hero: Data?) {
         let term = pathSegment(name)
-        guard !term.isEmpty else { throw RMGError.message("Il nome del gioco è vuoto.") }
+        guard !term.isEmpty else { throw RMGError.message(String(localized: "Il nome del gioco è vuoto.")) }
         let search = try await get("search/autocomplete/\(term)", key: key)
-        guard let id = search.first?.id else { throw RMGError.message("SteamGridDB non conosce «\(name)».") }
+        guard let id = search.first?.id else { throw RMGError.message(String(localized: "SteamGridDB non conosce «\(name)».")) }
         let grids = try await get("grids/game/\(id)?dimensions=600x900,660x930,342x482", key: key)
         let heroes = (try? await get("heroes/game/\(id)", key: key)) ?? []
         return (try await download(grids.first?.url), try await download(heroes.first?.url))
@@ -46,9 +46,9 @@ nonisolated enum SteamGridDB {
         let (data, response) = try await session.data(for: req)
         switch (response as? HTTPURLResponse)?.statusCode ?? 0 {
         case 200..<300: break
-        case 401, 403: throw RMGError.message("API key di SteamGridDB non valida.")
+        case 401, 403: throw RMGError.message(String(localized: "API key di SteamGridDB non valida."))
         case 404: return []
-        case let code: throw RMGError.message("SteamGridDB non risponde (errore \(code)). Riprova più tardi.")
+        case let code: throw RMGError.message(String(localized: "SteamGridDB non risponde (errore \(code)). Riprova più tardi."))
         }
         return (try? JSONDecoder().decode(Response.self, from: data).data) ?? []
     }

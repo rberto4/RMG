@@ -76,10 +76,10 @@ final class ControllerMonitor {
 
     func start(engine: Engine?) {
         guard process == nil else { return }
-        guard let engine else { problem = "Servono i componenti Windows: preparali in Impostazioni → Avanzate."; return }
+        guard let engine else { problem = String(localized: "Servono i componenti Windows: preparali in Impostazioni → Avanzate."); return }
         let lib = engine.frameworks.appending(path: "libSDL2-2.0.0.dylib")
         guard Paths.exists(Self.helper), Paths.exists(lib) else {
-            problem = "Il lettore dei controller non è disponibile in questa installazione di RMG."
+            problem = String(localized: "Il lettore dei controller non è disponibile in questa installazione di RMG.")
             return
         }
         var env = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("DYLD_") && !$0.key.hasPrefix("SDL_") }
@@ -96,7 +96,7 @@ final class ControllerMonitor {
         p.standardError = FileHandle.nullDevice
         p.standardInput = FileHandle.nullDevice
         do { try p.run() } catch {
-            problem = "Non riesco ad avviare il lettore dei controller: \(error.localizedDescription)"
+            problem = String(localized: "Non riesco ad avviare il lettore dei controller: \(error.localizedDescription)")
             return
         }
         problem = nil
@@ -132,7 +132,7 @@ final class ControllerMonitor {
         process = nil
         running = false
         if p.terminationStatus != 0 && p.terminationStatus != 15 {
-            problem = "Il lettore dei controller si è chiuso (codice \(p.terminationStatus))."
+            problem = String(localized: "Il lettore dei controller si è chiuso (codice \(p.terminationStatus)).")
         }
     }
 
@@ -158,27 +158,27 @@ private struct MappingStep {
 }
 
 private let mappingSteps: [MappingStep] = [
-    .init(key: "a", title: "Tasto in basso", hint: "A su Xbox · ✕ su PlayStation", kind: .button),
-    .init(key: "b", title: "Tasto a destra", hint: "B su Xbox · ○ su PlayStation", kind: .button),
-    .init(key: "x", title: "Tasto a sinistra", hint: "X su Xbox · □ su PlayStation", kind: .button),
-    .init(key: "y", title: "Tasto in alto", hint: "Y su Xbox · △ su PlayStation", kind: .button),
-    .init(key: "dpup", title: "Croce direzionale: su", hint: "Premi la freccia in su", kind: .button),
-    .init(key: "dpdown", title: "Croce direzionale: giù", hint: "Premi la freccia in giù", kind: .button),
-    .init(key: "dpleft", title: "Croce direzionale: sinistra", hint: "Premi la freccia a sinistra", kind: .button),
-    .init(key: "dpright", title: "Croce direzionale: destra", hint: "Premi la freccia a destra", kind: .button),
-    .init(key: "leftshoulder", title: "Dorsale sinistro", hint: "LB su Xbox · L1 su PlayStation", kind: .button),
-    .init(key: "rightshoulder", title: "Dorsale destro", hint: "RB su Xbox · R1 su PlayStation", kind: .button),
-    .init(key: "lefttrigger", title: "Grilletto sinistro", hint: "LT su Xbox · L2 su PlayStation", kind: .trigger),
-    .init(key: "righttrigger", title: "Grilletto destro", hint: "RT su Xbox · R2 su PlayStation", kind: .trigger),
-    .init(key: "back", title: "Select", hint: "View su Xbox · Select o Share su PlayStation", kind: .button),
-    .init(key: "start", title: "Start", hint: "Menu su Xbox · Start o Options su PlayStation", kind: .button),
-    .init(key: "guide", title: "Tasto centrale", hint: "Il tasto Xbox o PS. Se non c'è, premi «Salta».", kind: .button),
-    .init(key: "leftstick", title: "Pressione della levetta sinistra", hint: "Premi la levetta sinistra verso il basso (L3)", kind: .button),
-    .init(key: "rightstick", title: "Pressione della levetta destra", hint: "Premi la levetta destra verso il basso (R3)", kind: .button),
-    .init(key: "leftx", title: "Levetta sinistra: destra", hint: "Spingi la levetta sinistra tutta a destra", kind: .stick),
-    .init(key: "lefty", title: "Levetta sinistra: giù", hint: "Spingi la levetta sinistra tutta in giù", kind: .stick),
-    .init(key: "rightx", title: "Levetta destra: destra", hint: "Spingi la levetta destra tutta a destra", kind: .stick),
-    .init(key: "righty", title: "Levetta destra: giù", hint: "Spingi la levetta destra tutta in giù", kind: .stick),
+    .init(key: "a", title: String(localized: "Tasto in basso"), hint: String(localized: "A su Xbox · ✕ su PlayStation"), kind: .button),
+    .init(key: "b", title: String(localized: "Tasto a destra"), hint: String(localized: "B su Xbox · ○ su PlayStation"), kind: .button),
+    .init(key: "x", title: String(localized: "Tasto a sinistra"), hint: String(localized: "X su Xbox · □ su PlayStation"), kind: .button),
+    .init(key: "y", title: String(localized: "Tasto in alto"), hint: String(localized: "Y su Xbox · △ su PlayStation"), kind: .button),
+    .init(key: "dpup", title: String(localized: "Croce direzionale: su"), hint: String(localized: "Premi la freccia in su"), kind: .button),
+    .init(key: "dpdown", title: String(localized: "Croce direzionale: giù"), hint: String(localized: "Premi la freccia in giù"), kind: .button),
+    .init(key: "dpleft", title: String(localized: "Croce direzionale: sinistra"), hint: String(localized: "Premi la freccia a sinistra"), kind: .button),
+    .init(key: "dpright", title: String(localized: "Croce direzionale: destra"), hint: String(localized: "Premi la freccia a destra"), kind: .button),
+    .init(key: "leftshoulder", title: String(localized: "Dorsale sinistro"), hint: String(localized: "LB su Xbox · L1 su PlayStation"), kind: .button),
+    .init(key: "rightshoulder", title: String(localized: "Dorsale destro"), hint: String(localized: "RB su Xbox · R1 su PlayStation"), kind: .button),
+    .init(key: "lefttrigger", title: String(localized: "Grilletto sinistro"), hint: String(localized: "LT su Xbox · L2 su PlayStation"), kind: .trigger),
+    .init(key: "righttrigger", title: String(localized: "Grilletto destro"), hint: String(localized: "RT su Xbox · R2 su PlayStation"), kind: .trigger),
+    .init(key: "back", title: String(localized: "Select"), hint: String(localized: "View su Xbox · Select o Share su PlayStation"), kind: .button),
+    .init(key: "start", title: String(localized: "Start"), hint: String(localized: "Menu su Xbox · Start o Options su PlayStation"), kind: .button),
+    .init(key: "guide", title: String(localized: "Tasto centrale"), hint: String(localized: "Il tasto Xbox o PS. Se non c'è, premi «Salta»."), kind: .button),
+    .init(key: "leftstick", title: String(localized: "Pressione della levetta sinistra"), hint: String(localized: "Premi la levetta sinistra verso il basso (L3)"), kind: .button),
+    .init(key: "rightstick", title: String(localized: "Pressione della levetta destra"), hint: String(localized: "Premi la levetta destra verso il basso (R3)"), kind: .button),
+    .init(key: "leftx", title: String(localized: "Levetta sinistra: destra"), hint: String(localized: "Spingi la levetta sinistra tutta a destra"), kind: .stick),
+    .init(key: "lefty", title: String(localized: "Levetta sinistra: giù"), hint: String(localized: "Spingi la levetta sinistra tutta in giù"), kind: .stick),
+    .init(key: "rightx", title: String(localized: "Levetta destra: destra"), hint: String(localized: "Spingi la levetta destra tutta a destra"), kind: .stick),
+    .init(key: "righty", title: String(localized: "Levetta destra: giù"), hint: String(localized: "Spingi la levetta destra tutta in giù"), kind: .stick),
 ]
 
 /// Registra i tasti premuti e costruisce la riga di mappatura.
@@ -326,8 +326,12 @@ struct ControllerSetupSheet: View {
             let r = MappingRecorder(pad: pad)
             recorder = r
             monitor.onEvent = { [weak r] in r?.handle($0) }
+            PadNavigator.shared.paused += 1
         }
-        .onDisappear { monitor.onEvent = nil }
+        .onDisappear {
+            monitor.onEvent = nil
+            PadNavigator.shared.paused -= 1
+        }
     }
 
     private var intro: some View {
@@ -431,9 +435,9 @@ struct ControllersSection: View {
         return LabeledContent {
             HStack(spacing: 10) {
                 if pad.gamepad {
-                    StatusBadge(text: mine == nil ? "Pronto" : "Configurato", color: .green)
+                    StatusBadge(text: mine == nil ? String(localized: "Pronto") : String(localized: "Configurato"), color: .green)
                 } else {
-                    StatusBadge(text: "Da configurare", color: .orange)
+                    StatusBadge(text: String(localized: "Da configurare"), color: .orange)
                 }
                 if let mine {
                     Menu {
@@ -449,7 +453,7 @@ struct ControllersSection: View {
             }
         } label: {
             Label {
-                Text(pad.name.isEmpty ? "Controller" : pad.name)
+                Text(pad.name.isEmpty ? String(localized: "Controller") : pad.name)
                 Text(pad.gamepad ? "I giochi lo vedono come un controller Xbox"
                                  : "\(pad.buttons) tasti · i giochi recenti non lo vedono finché non lo configuri")
             } icon: {
@@ -463,11 +467,12 @@ struct ControllersSection: View {
         ControllerMappings.save(saved)
         notAccepted = nil
         monitor.restart(engine: engines.engine(settings.defaultEngine))
+        PadNavigator.shared.reload()
         // Controllo che la configurazione sia stata accettata.
         Task {
             try? await Task.sleep(for: .seconds(2))
             if let pad = monitor.devices.first(where: { $0.guid == m.guid }), !pad.gamepad {
-                notAccepted = "«\(m.name)» non risulta ancora configurato. Prova a rifare la configurazione."
+                notAccepted = String(localized: "«\(m.name)» non risulta ancora configurato. Prova a rifare la configurazione.")
             }
         }
     }
@@ -476,5 +481,6 @@ struct ControllersSection: View {
         saved.removeAll { $0.guid == m.guid }
         ControllerMappings.save(saved)
         monitor.restart(engine: engines.engine(settings.defaultEngine))
+        PadNavigator.shared.reload()
     }
 }

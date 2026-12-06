@@ -85,10 +85,10 @@ struct RootView: View {
         NavigationSplitView(columnVisibility: $columns) {
             // Selezione disegnata a mano: quella di sistema usa l'accento del Mac, non il viola di iOS.
             List {
-                SidebarRow(title: "Libreria", icon: "square.grid.2x2", item: .library, selection: $nav.selection)
-                SidebarRow(title: "Container", icon: "shippingbox", item: .bottles, selection: $nav.selection)
-                SidebarRow(title: "Guida", icon: "questionmark.circle", item: .guide, selection: $nav.selection)
-                SidebarRow(title: "Impostazioni", icon: "gearshape", item: .settings, selection: $nav.selection)
+                SidebarRow(title: String(localized: "Libreria"), icon: "square.grid.2x2", item: .library, selection: $nav.selection)
+                SidebarRow(title: String(localized: "sezione.container", defaultValue: "Container"), icon: "shippingbox", item: .bottles, selection: $nav.selection)
+                SidebarRow(title: String(localized: "Guida"), icon: "questionmark.circle", item: .guide, selection: $nav.selection)
+                SidebarRow(title: String(localized: "Impostazioni"), icon: "gearshape", item: .settings, selection: $nav.selection)
             }
             .navigationSplitViewColumnWidth(min: 210, ideal: 220)
             .safeAreaInset(edge: .top) { BrandHeader() }
@@ -132,8 +132,38 @@ struct RootView: View {
             runner.onGameEnded = { session in
                 guard let id = session.gameID else { return }
                 library.recordSession(id, seconds: session.duration, settings: settings)
+                importGames()
+                // Si stava giocando col controller: torno alla libreria senza bisogno del mouse.
+                if PadNavigator.shared.usingPad { NSApp.activate() }
             }
+            // Comandi validi in tutte le pagine: L1/R1 (LB/RB) cambiano sezione, Menu mette a schermo intero.
+            PadNavigator.shared.setGlobal(always: [PadHint(shoulders: String(localized: "Sezioni")), PadHint(.menu, String(localized: "Schermo intero"))],
+                                          idle: [PadHint(.b, String(localized: "Libreria"))]) { c in
+                let order: [SidebarItem] = [.library, .bottles, .guide, .settings]
+                switch c {
+                case .press(.lb), .press(.rb):
+                    let i = order.firstIndex(of: nav.selection ?? .library) ?? 0
+                    let step = c == .press(.lb) ? -1 : 1
+                    nav.selection = order[(i + step + order.count) % order.count]
+                case .press(.b):
+                    nav.selection = .library
+                case .press(.menu):
+                    NSApp.keyWindow?.toggleFullScreen(nil)
+                default:
+                    return false
+                }
+                return true
+            }
+            PadNavigator.shared.setUp(engine: engines.engine(settings.defaultEngine))
             engines.importIfNeeded(settings: settings)
+            // Giochi installati con Steam: aggiunti da soli, anche quando un download finisce mentre RMG è aperto.
+            importGames()
+            Task {
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(60))
+                    importGames()
+                }
+            }
             // Primo avvio: la presentazione controlla anche Rosetta. RMG_ONBOARDING=1 la mostra sempre (sviluppo).
             let forced = ProcessInfo.processInfo.environment["RMG_ONBOARDING"] == "1"
             if forced || (!settings.onboardingDone && bottles.bottles.isEmpty) {
@@ -147,6 +177,10 @@ struct RootView: View {
             OnboardingView()
         }
         .onChange(of: bottles.bottles) { runner.watch(bottles.bottles) }
+        .onChange(of: engines.engines) { PadNavigator.shared.setUp(engine: engines.engine(settings.defaultEngine)) }
+        .overlay(alignment: .bottom) { PadLegend().animation(.smooth(duration: 0.25), value: PadNavigator.shared.usingPad) }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in importGames() }
+        .onChange(of: settings.autoImport) { importGames() }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didMountNotification)) { _ in volumesChanged() }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didUnmountNotification)) { _ in volumesChanged() }
         .alert("Rosetta 2 non è installata", isPresented: $rosettaMissing) {
@@ -173,11 +207,17 @@ struct RootView: View {
         withAnimation(.smooth(duration: 0.4)) { columns = wide ? .all : .detailOnly }
     }
 
+    private func importGames() {
+        let available = bottles.bottles.filter(bottles.isAvailable)
+        Task { await library.importInstalled(from: available, settings: settings) }
+    }
+
     private func volumesChanged() {
         let wasAvailable = settings.libraryRoot != nil
         settings.refresh()
         bottles.reload(settings)
         library.load(settings)
+        importGames()
         if wasAvailable && settings.libraryRoot == nil && !runner.running.isEmpty {
             runner.terminateEverything()
             libraryLostAlert = true

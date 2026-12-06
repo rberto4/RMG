@@ -173,7 +173,7 @@ private struct WelcomePage: View {
     var body: some View {
         VStack(spacing: 30) {
             Spacer(minLength: 0)
-            PageTitle(title: "Benvenuto in RMG", subtitle: "I tuoi giochi Windows sul Mac, in un posto solo.") {
+            PageTitle(title: String(localized: "Benvenuto in RMG"), subtitle: String(localized: "I tuoi giochi Windows sul Mac, in un posto solo.")) {
                 Image(nsImage: NSApp.applicationIconImage)
                     .resizable()
                     .frame(width: 128, height: 128)
@@ -183,12 +183,12 @@ private struct WelcomePage: View {
                     }
             }
             VStack(alignment: .leading, spacing: 18) {
-                FeatureRow(icon: "square.grid.2x2.fill", title: "Una libreria per tutti i giochi",
-                           text: "Copertine, tempo di gioco e un clic su Gioca, come in Apple Games.")
-                FeatureRow(icon: "shippingbox.fill", title: "Ogni launcher nel suo container",
-                           text: "Steam, Epic, GOG, EA… li installo io dal sito ufficiale, ognuno nel suo spazio.")
-                FeatureRow(icon: "wand.and.stars", title: "Niente da configurare",
-                           text: "RMG sceglie la grafica giusta e, se un gioco si chiude, ti dice perché.")
+                FeatureRow(icon: "square.grid.2x2.fill", title: String(localized: "Una libreria per tutti i giochi"),
+                           text: String(localized: "Copertine, tempo di gioco e un clic su Gioca, come in Apple Games."))
+                FeatureRow(icon: "shippingbox.fill", title: String(localized: "Ogni launcher nel suo container"),
+                           text: String(localized: "Steam, Epic, GOG, EA… li installo io dal sito ufficiale, ognuno nel suo spazio."))
+                FeatureRow(icon: "wand.and.stars", title: String(localized: "Niente da configurare"),
+                           text: String(localized: "RMG sceglie la grafica giusta e, se un gioco si chiude, ti dice perché."))
             }
             .padding(22)
             .glassEffect(.regular, in: .rect(cornerRadius: 22))
@@ -214,12 +214,12 @@ private struct PrepareMacPage: View {
     var body: some View {
         VStack(spacing: 26) {
             Spacer(minLength: 0)
-            PageTitle(title: "Prepariamo il Mac", subtitle: "Faccio quasi tutto da solo: ci vuole al massimo un minuto.") {
+            PageTitle(title: String(localized: "Prepariamo il Mac"), subtitle: String(localized: "Faccio quasi tutto da solo: ci vuole al massimo un minuto.")) {
                 GlyphTile(systemImage: "macbook", size: 72)
             }
             VStack(spacing: 0) {
-                CheckRow(icon: "cpu", title: "Rosetta 2",
-                         text: "Traduce per il chip Apple i programmi Intel, come i giochi Windows.") {
+                CheckRow(icon: "cpu", title: String(localized: "Rosetta 2"),
+                         text: String(localized: "Traduce per il chip Apple i programmi Intel, come i giochi Windows.")) {
                     if rosetta {
                         Done()
                     } else if installingRosetta {
@@ -229,7 +229,7 @@ private struct PrepareMacPage: View {
                     }
                 }
                 Divider().padding(.leading, 58)
-                CheckRow(icon: "square.stack.3d.up.fill", title: "Componenti Windows",
+                CheckRow(icon: "square.stack.3d.up.fill", title: String(localized: "Componenti Windows"),
                          text: componentsText) {
                     if engines.importing != nil {
                         ProgressView(value: engines.importProgress).frame(width: 90)
@@ -241,7 +241,7 @@ private struct PrepareMacPage: View {
                     }
                 }
                 Divider().padding(.leading, 58)
-                CheckRow(icon: "externaldrive.fill", title: "Dove salvo i giochi", text: libraryText) {
+                CheckRow(icon: "externaldrive.fill", title: String(localized: "Dove salvo i giochi"), text: libraryText) {
                     if canChangeLibrary {
                         Button("Cambia…", action: chooseLibrary).buttonStyle(.soft)
                     } else {
@@ -264,19 +264,19 @@ private struct PrepareMacPage: View {
     }
 
     private var componentsText: String {
-        if engines.importing != nil { return engines.importStep.isEmpty ? "Li sto preparando…" : engines.importStep }
-        if !engines.engines.isEmpty { return "Windows, DirectX e la grafica su Metal sono pronti." }
+        if engines.importing != nil { return engines.importStep.isEmpty ? String(localized: "Li sto preparando…") : engines.importStep }
+        if !engines.engines.isEmpty { return String(localized: "Windows, DirectX e la grafica su Metal sono pronti.") }
         if let error = engines.importError { return error }
-        return "Non li trovo sul Mac: la Guida spiega come procurarli."
+        return String(localized: "Non li trovo sul Mac: la Guida spiega come procurarli.")
     }
 
     private var libraryText: String {
-        guard let volume else { return "Nella Libreria RMG." }
-        let place = volume.isInternal ? "Su questo Mac" : "Sul disco «\(volume.name)»"
-        let free = "\(place) · \(Paths.bytes(volume.freeBytes)) liberi."
+        guard let volume else { return String(localized: "Nella Libreria RMG.") }
+        let place = volume.isInternal ? String(localized: "Su questo Mac") : String(localized: "Sul disco «\(volume.name)»")
+        let free = String(localized: "\(place) · \(Paths.bytes(volume.freeBytes)) liberi.")
         return volume.freeBytes < 130_000_000_000
-            ? free + " Un gioco recente occupa anche 100 GB: puoi usare un SSD esterno APFS."
-            : free + " Puoi cambiarlo anche dopo, in Impostazioni."
+            ? free + String(localized: " Un gioco recente occupa anche 100 GB: puoi usare un SSD esterno APFS.")
+            : free + String(localized: " Puoi cambiarlo anche dopo, in Impostazioni.")
     }
 
     /// Si cambia qui solo finché la libreria è vuota; per spostarne una piena c'è Impostazioni → Archiviazione.
@@ -295,9 +295,9 @@ private struct PrepareMacPage: View {
         guard let (url, vol) = LibraryFolderPanel.choose() else { return }
         switch vol.verdict {
         case .blocked(let reason):
-            libraryMessage = reason + " Inizializzalo in APFS con Utility Disco (cancella il contenuto del disco) o scegline un altro."
+            libraryMessage = reason + String(localized: " Inizializzalo in APFS con Utility Disco (cancella il contenuto del disco) o scegline un altro.")
         case .caseSensitive:
-            libraryMessage = "Il disco «\(vol.name)» distingue maiuscole e minuscole: alcuni giochi non troverebbero i propri file. Scegli un disco APFS normale."
+            libraryMessage = String(localized: "Il disco «\(vol.name)» distingue maiuscole e minuscole: alcuni giochi non troverebbero i propri file. Scegli un disco APFS normale.")
         case .ok:
             libraryMessage = nil
             settings.setLibrary(url)
@@ -350,17 +350,17 @@ private struct ContainerExplainedPage: View {
     var body: some View {
         VStack(spacing: 24) {
             Spacer(minLength: 0)
-            PageTitle(title: "Cos'è un container",
-                      subtitle: "Un piccolo PC Windows dentro il Mac. Ci installi un launcher e i suoi giochi.") {
+            PageTitle(title: String(localized: "Cos'è un container"),
+                      subtitle: String(localized: "Un piccolo PC Windows dentro il Mac. Ci installi un launcher e i suoi giochi.")) {
                 ContainerIllustration()
             }
             VStack(alignment: .leading, spacing: 16) {
-                FeatureRow(icon: "square.on.square", title: "Uno per launcher",
-                           text: "Un container per Epic, uno per Steam e così via: se uno ha un problema, gli altri non se ne accorgono.")
-                FeatureRow(icon: "archivebox.fill", title: "Tutto dentro",
-                           text: "Launcher, giochi e salvataggi stanno nel container, nella Libreria RMG.")
-                FeatureRow(icon: "trash.fill", title: "Si elimina in sicurezza",
-                           text: "Eliminare un container lo sposta nel Cestino, sempre dopo una conferma.")
+                FeatureRow(icon: "square.on.square", title: String(localized: "Uno per launcher"),
+                           text: String(localized: "Un container per Epic, uno per Steam e così via: se uno ha un problema, gli altri non se ne accorgono."))
+                FeatureRow(icon: "archivebox.fill", title: String(localized: "Tutto dentro"),
+                           text: String(localized: "Launcher, giochi e salvataggi stanno nel container, nella Libreria RMG."))
+                FeatureRow(icon: "trash.fill", title: String(localized: "Si elimina in sicurezza"),
+                           text: String(localized: "Eliminare un container lo sposta nel Cestino, sempre dopo una conferma."))
             }
             .padding(22)
             .glassEffect(.regular, in: .rect(cornerRadius: 22))
@@ -430,10 +430,10 @@ private struct CreateContainerPage: View {
         VStack(spacing: 22) {
             Spacer(minLength: 0)
             if install.phase != .idle, let launcher = install.launcher {
-                PageTitle(title: install.phase == .done ? "\(launcher.name) è pronto" : "Installo \(launcher.name)",
+                PageTitle(title: install.phase == .done ? String(localized: "\(launcher.name) è pronto") : String(localized: "Installo \(launcher.name)"),
                           subtitle: install.phase == .done
-                            ? "Lo trovi in Container: premi Avvia e accedi con il tuo account."
-                            : "Tu segui la finestra di installazione, al resto penso io.") {
+                            ? String(localized: "Lo trovi in Container: premi Avvia e accedi con il tuo account.")
+                            : String(localized: "Tu segui la finestra di installazione, al resto penso io.")) {
                     LauncherIcon(launcher: launcher, size: 72)
                 }
                 LauncherInstallProgress(install: install)
@@ -441,18 +441,18 @@ private struct CreateContainerPage: View {
                     .glassEffect(.regular, in: .rect(cornerRadius: 20))
                     .frame(maxWidth: 520)
             } else if let created {
-                PageTitle(title: "Container pronto", subtitle: "Ora puoi installarci il launcher.") {
+                PageTitle(title: String(localized: "Container pronto"), subtitle: String(localized: "Ora puoi installarci il launcher.")) {
                     GlyphTile(systemImage: "checkmark", size: 72)
                 }
                 doneCard(created).frame(maxWidth: 520)
             } else if let creating = bottles.creatingName {
-                PageTitle(title: "Creo il container", subtitle: "Un attimo: preparo un piccolo Windows.") {
+                PageTitle(title: String(localized: "Creo il container"), subtitle: String(localized: "Un attimo: preparo un piccolo Windows.")) {
                     GlyphTile(systemImage: "shippingbox.fill", size: 72)
                 }
                 progressCard(creating).frame(maxWidth: 520)
             } else {
-                PageTitle(title: "Quale launcher usi?",
-                          subtitle: "Scegline uno: creo il container, lo scarico dal sito ufficiale e lo installo.") {
+                PageTitle(title: String(localized: "Quale launcher usi?"),
+                          subtitle: String(localized: "Scegline uno: creo il container, lo scarico dal sito ufficiale e lo installo.")) {
                     EmptyView()
                 }
                 chooser
@@ -517,7 +517,7 @@ private struct CreateContainerPage: View {
             .foregroundStyle(Color.rmgPurple)
 
             if engines.engines.isEmpty {
-                Label(engines.importing != nil ? "Aspetto che i componenti Windows siano pronti…" : "Prima servono i componenti Windows (passo precedente).",
+                Label(engines.importing != nil ? String(localized: "Aspetto che i componenti Windows siano pronti…") : String(localized: "Prima servono i componenti Windows (passo precedente)."),
                       systemImage: "hourglass")
                     .font(.callout).foregroundStyle(.secondary)
             }
@@ -604,19 +604,19 @@ private struct ReadyPage: View {
     var body: some View {
         VStack(spacing: 26) {
             Spacer(minLength: 0)
-            PageTitle(title: "Tutto pronto!", subtitle: "Ecco come arrivare al primo gioco.") {
+            PageTitle(title: String(localized: "Tutto pronto!"), subtitle: String(localized: "Ecco come arrivare al primo gioco.")) {
                 GlyphTile(systemImage: "sparkles", size: 72)
             }
             VStack(alignment: .leading, spacing: 0) {
                 if let container, let installed = container.launcher {
-                    step(1, "Apri \(installed.launcher.name)", "È installato in «\(container.name)»: accedi con il tuo account.") {
+                    step(1, "Apri \(installed.launcher.name)", String(localized: "È installato in «\(container.name)»: accedi con il tuo account.")) {
                         Button("Avvia \(installed.launcher.name)", systemImage: "play.fill") { open(installed, in: container) }
                             .buttonStyle(.glassProminent)
                     }
                 } else {
-                step(1, "Installa il launcher",
-                     container.map { "Scarica il setup dal sito del launcher e aprilo in «\($0.name)»." }
-                        ?? "Crea un container in Container, poi aprici il setup del launcher.") {
+                step(1, String(localized: "Installa il launcher"),
+                     container.map { String(localized: "Scarica il setup dal sito del launcher e aprilo in «\($0.name)».") }
+                        ?? String(localized: "Crea un container in Container, poi aprici il setup del launcher.")) {
                     if let container {
                         Button("Scegli il setup…") { pickSetup(container) }
                             .buttonStyle(.glassProminent)
@@ -624,9 +624,9 @@ private struct ReadyPage: View {
                 }
                 }
                 Divider().padding(.leading, 52)
-                step(2, "Scarica i giochi", "Accedi al launcher e scarica i giochi come su un PC.") { EmptyView() }
+                step(2, String(localized: "Scarica i giochi"), String(localized: "Accedi al launcher e scarica i giochi come su un PC.")) { EmptyView() }
                 Divider().padding(.leading, 52)
-                step(3, "Aggiungili alla Libreria", "In Libreria premi Aggiungi gioco, scegli il gioco e poi Gioca.") { EmptyView() }
+                step(3, String(localized: "Aggiungili alla Libreria"), String(localized: "In Libreria premi Aggiungi gioco, scegli il gioco e poi Gioca.")) { EmptyView() }
             }
             .padding(.vertical, 6)
             .padding(.horizontal, 18)
@@ -677,8 +677,8 @@ private struct ReadyPage: View {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = ["exe", "msi"].compactMap { UTType(filenameExtension: $0) }
         panel.directoryURL = Paths.home.appending(path: "Downloads")
-        panel.prompt = "Installa"
-        panel.message = "Scegli il setup del launcher da installare in «\(bottle.name)»."
+        panel.prompt = String(localized: "Installa")
+        panel.message = String(localized: "Scegli il setup del launcher da installare in «\(bottle.name)».")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         Task {
             do {

@@ -155,8 +155,8 @@ struct AddGameWizard: View {
     @ViewBuilder private var folderImport: some View {
         if let job = copyJob {
             VStack(alignment: .leading, spacing: 8) {
-                Text(job.move ? "Sposto «\(job.source.lastPathComponent)»…" : "Copio «\(job.source.lastPathComponent)»…").font(.headline)
-                CopyProgressView(job: job, doneText: "Fatto: la cartella è nel C: del container.")
+                Text(job.move ? "Sposto «\(job.source.lastPathComponent)»…" : String(localized: "Copio «\(job.source.lastPathComponent)»…")).font(.headline)
+                CopyProgressView(job: job, doneText: String(localized: "Fatto: la cartella è nel C: del container."))
                 if job.isRunning {
                     Button("Annulla", role: .cancel) { job.cancel() }.buttonStyle(.soft)
                 } else if case .failed = job.state {
@@ -169,7 +169,7 @@ struct AddGameWizard: View {
             Text("Per esempio la cartella di un gioco copiata da un PC Windows: RMG la mette nel C: del container.")
                 .font(.callout).foregroundStyle(.secondary)
             HStack {
-                Button(folder == nil ? "Scegli cartella…" : "Cambia cartella…", systemImage: "folder") { pickFolder() }
+                Button(folder == nil ? "Scegli cartella…" : String(localized: "Cambia cartella…"), systemImage: "folder") { pickFolder() }
                     .buttonStyle(.soft)
                 if let folder { Text(folder.path).font(.caption).lineLimit(1).truncationMode(.middle) }
             }
@@ -229,7 +229,7 @@ struct AddGameWizard: View {
                 Text("Trascina qui un'immagine").font(.caption).foregroundStyle(.secondary)
                 Button("Scegli immagine…") { pickCover() }.buttonStyle(.soft).controlSize(.small)
                 if !settings.steamGridDBKey.isEmpty {
-                    Button(fetching ? "Cerco…" : "Cerca su SteamGridDB") { fetchCover() }
+                    Button(fetching ? "Cerco…" : String(localized: "Cerca su SteamGridDB")) { fetchCover() }
                         .buttonStyle(.soft).controlSize(.small).disabled(fetching || name.isEmpty)
                 }
             }
@@ -287,7 +287,7 @@ struct AddGameWizard: View {
         error = nil
         guard newBottle else { step = 2; return }
         guard let engine = engines.engine(settings.defaultEngine) ?? engines.engines.first else {
-            error = "I componenti Windows non sono ancora pronti: aspetta che finisca la preparazione (Impostazioni → Avanzate)."
+            error = String(localized: "I componenti Windows non sono ancora pronti: aspetta che finisca la preparazione (Impostazioni → Avanzate).")
             return
         }
         bottles.create(name: newBottleName.trimmingCharacters(in: .whitespaces), engine: engine, windows: .win10,
@@ -297,7 +297,7 @@ struct AddGameWizard: View {
                 newBottle = false
                 step = 2
             } else {
-                error = bottles.createError ?? "Creazione del container annullata."
+                error = bottles.createError ?? String(localized: "Creazione del container annullata.")
             }
         }
     }
@@ -307,13 +307,13 @@ struct AddGameWizard: View {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = ["exe", "bat"].compactMap { UTType(filenameExtension: $0) }
         panel.directoryURL = start ?? bottle.driveC
-        panel.message = "Scegli l'eseguibile del gioco dentro il C: di «\(bottle.name)»."
-        panel.prompt = "Scegli"
+        panel.message = String(localized: "Scegli l'eseguibile del gioco dentro il C: di «\(bottle.name)».")
+        panel.prompt = String(localized: "Scegli")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         let base = bottle.driveC.resolvingSymlinksInPath().path + "/"
         let path = url.resolvingSymlinksInPath().path
         guard path.hasPrefix(base) else {
-            error = "L'eseguibile deve stare nel disco C: del container «\(bottle.name)». Se il gioco è altrove, usa «Importa una cartella»."
+            error = String(localized: "L'eseguibile deve stare nel disco C: del container «\(bottle.name)». Se il gioco è altrove, usa «Importa una cartella».")
             return
         }
         error = nil
@@ -325,7 +325,7 @@ struct AddGameWizard: View {
         guard bottle != nil else { return }
         let panel = NSOpenPanel()
         panel.allowedContentTypes = ["exe", "msi"].compactMap { UTType(filenameExtension: $0) }
-        panel.message = "Scegli il setup del gioco o del launcher."
+        panel.message = String(localized: "Scegli il setup del gioco o del launcher.")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         startSetup(url)
     }
@@ -347,7 +347,7 @@ struct AddGameWizard: View {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
-        panel.message = "Scegli la cartella del gioco da importare."
+        panel.message = String(localized: "Scegli la cartella del gioco da importare.")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         folder = url
         antiCheat = Compatibility.antiCheat(inFolder: url)

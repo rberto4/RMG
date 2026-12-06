@@ -43,6 +43,8 @@ nonisolated struct Game: Codable, Identifiable, Hashable, Sendable {
 
 nonisolated struct LibraryFile: Codable, Sendable {
     var games: [Game] = []
+    /// Giochi installati che l'utente ha tolto dalla libreria: l'aggiunta automatica non li rimette (vedi `InstalledGames.importKey`).
+    var ignoredImports: [String]?
 }
 
 /// `library.json` vive nella Libreria RMG (così un altro Mac la ritrova). Una copia, con le copertine,
@@ -50,6 +52,10 @@ nonisolated struct LibraryFile: Codable, Sendable {
 @Observable
 final class LibraryStore {
     private(set) var games: [Game] = []
+    private(set) var ignoredImports: Set<String> = []
+    /// Giochi appena aggiunti da soli, da annunciare nella libreria.
+    var justImported: [UUID] = []
+    private var importing = false
 
     static let cacheDir = Paths.appSupport.appending(path: "Cache", directoryHint: .isDirectory)
     static let cacheFile = cacheDir.appending(path: "library.json")
@@ -60,9 +66,11 @@ final class LibraryStore {
         if let file, let data = try? Data(contentsOf: file),
            let lib = try? BottleStore.decoder.decode(LibraryFile.self, from: data) {
             games = lib.games
+            ignoredImports = Set(lib.ignoredImports ?? [])
             writeCache()
         } else if settings.libraryRoot != nil {
             games = [] // libreria nuova e vuota
+            ignoredImports = []
         } else if let data = try? Data(contentsOf: Self.cacheFile),
                   let lib = try? BottleStore.decoder.decode(LibraryFile.self, from: data) {
             games = lib.games // disco scollegato: mostro l'ultimo stato noto
@@ -71,19 +79,25 @@ final class LibraryStore {
 
     func save(_ settings: AppSettings) {
         guard let root = settings.libraryRoot else { return }
-        try? BottleStore.encoder.encode(LibraryFile(games: games)).write(to: root.appending(path: "library.json"), options: .atomic)
+        try? BottleStore.encoder.encode(file).write(to: root.appending(path: "library.json"), options: .atomic)
         writeCache()
+    }
+
+    private var file: LibraryFile {
+        LibraryFile(games: games, ignoredImports: ignoredImports.isEmpty ? nil : ignoredImports.sorted())
     }
 
     private func writeCache() {
         Paths.ensure(Self.cacheDir)
-        try? BottleStore.encoder.encode(LibraryFile(games: games)).write(to: Self.cacheFile, options: .atomic)
+        try? BottleStore.encoder.encode(file).write(to: Self.cacheFile, options: .atomic)
     }
 
     func game(_ id: UUID?) -> Game? { games.first { $0.id == id } }
 
     func add(_ game: Game, settings: AppSettings) {
         games.append(game)
+        // Aggiunto a mano: se era stato tolto, l'aggiunta automatica torna a seguirlo.
+        if let key = InstalledGames.importKey(bottleID: game.bottleID, exe: game.exe) { ignoredImports.remove(key) }
         save(settings)
     }
 
@@ -96,7 +110,43 @@ final class LibraryStore {
     /// Toglie il gioco dalla libreria. Non tocca i file del gioco né la bottiglia.
     func remove(_ game: Game, settings: AppSettings) {
         games.removeAll { $0.id == game.id }
+        // Copertina e sfondo li ha creati RMG (vedi `setArt`): via con il gioco, nella libreria e nella cache.
+        for name in [game.cover, game.hero].compactMap({ $0 }) where Paths.isPlainFileName(name) {
+            if let dir = settings.coversDir { try? FileManager.default.removeItem(at: dir.appending(path: name)) }
+            try? FileManager.default.removeItem(at: Self.coverCache.appending(path: name))
+        }
+        justImported.removeAll { $0 == game.id }
+        // Se è un gioco installato con un launcher, non lo riaggiungo da solo.
+        if let key = InstalledGames.importKey(bottleID: game.bottleID, exe: game.exe),
+           !games.contains(where: { InstalledGames.importKey(bottleID: $0.bottleID, exe: $0.exe) == key }) {
+            ignoredImports.insert(key)
+        }
         save(settings)
+    }
+
+    // MARK: Aggiunta automatica
+
+    /// Aggiunge i giochi installati nei container (Steam) che non sono ancora in libreria, con copertina e sfondo.
+    func importInstalled(from bottles: [Bottle], settings: AppSettings) async {
+        guard settings.autoImport, settings.libraryRoot != nil, !importing, !bottles.isEmpty else { return }
+        importing = true
+        defer { importing = false }
+        let known = ignoredImports.union(games.compactMap { InstalledGames.importKey(bottleID: $0.bottleID, exe: $0.exe) })
+        let found = await Task.detached(priority: .utility) {
+            bottles.flatMap { InstalledGames.steam(in: $0, skipping: known) }
+        }.value
+        let key = settings.steamGridDBKey
+        for f in found {
+            guard let bottle = bottles.first(where: { f.key.hasPrefix($0.id.uuidString + ":") }), settings.libraryRoot != nil,
+                  !games.contains(where: { InstalledGames.importKey(bottleID: $0.bottleID, exe: $0.exe) == f.key }) else { continue }
+            let game = Game(name: f.name, bottleID: bottle.id, bottleName: bottle.name, exe: f.exe)
+            games.append(game)
+            justImported.append(game.id)
+            save(settings)
+            let art = await InstalledGames.art(for: f, steamGridDBKey: key)
+            if let cover = art.cover { setArt(cover, ext: "jpg", kind: .cover, for: game.id, settings: settings) }
+            if let hero = art.hero { setArt(hero, ext: "jpg", kind: .hero, for: game.id, settings: settings) }
+        }
     }
 
     func recordSession(_ id: UUID, seconds: Double, settings: AppSettings) {
@@ -156,8 +206,8 @@ extension Double {
     /// "12 h 5 min", "8 min", "meno di un minuto"
     var playTimeText: String {
         let minutes = Int(self / 60)
-        if minutes < 1 { return "meno di un minuto" }
+        if minutes < 1 { return String(localized: "meno di un minuto") }
         if minutes < 60 { return "\(minutes) min" }
-        return "\(minutes / 60) h \(minutes % 60) min"
+        return String(localized: "\(minutes / 60) h \(minutes % 60) min")
     }
 }

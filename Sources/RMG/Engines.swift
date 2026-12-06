@@ -16,10 +16,10 @@ nonisolated enum Renderer: String, Codable, CaseIterable, Identifiable, Sendable
 
     var summary: String {
         switch self {
-        case .d3dmetal: "Traduttore di Apple (GPTK) per DirectX 11 e 12: il migliore per i giochi recenti."
-        case .dxvk: "DirectX 9–11 tramite Vulkan. Utile per i giochi vecchi e per gli installer D3D10."
-        case .dxmt: "DirectX 10–11 direttamente su Metal. Alternativa sperimentale a D3DMetal."
-        case .wined3d: "Lento ma compatibile con quasi tutto: ultima spiaggia."
+        case .d3dmetal: String(localized: "Traduttore di Apple (GPTK) per DirectX 11 e 12: il migliore per i giochi recenti.")
+        case .dxvk: String(localized: "DirectX 9–11 tramite Vulkan. Utile per i giochi vecchi e per gli installer D3D10.")
+        case .dxmt: String(localized: "DirectX 10–11 direttamente su Metal. Alternativa sperimentale a D3DMetal.")
+        case .wined3d: String(localized: "Lento ma compatibile con quasi tutto: ultima spiaggia.")
         }
     }
 
@@ -175,7 +175,7 @@ final class EngineStore {
                 let version = try await Self.installGPTK(dmg, into: engine) { self.d3dmetalStep = $0 }
                 try Self.writeD3DMetalVersion(engine)
                 reload()
-                d3dmetalMessage = "D3DMetal aggiornato alla versione \(version). La versione precedente è salvata: puoi ripristinarla quando vuoi."
+                d3dmetalMessage = String(localized: "D3DMetal aggiornato alla versione \(version). La versione precedente è salvata: puoi ripristinarla quando vuoi.")
             } catch {
                 d3dmetalMessage = error.localizedDescription
             }
@@ -187,12 +187,12 @@ final class EngineStore {
     func restoreD3DMetal(_ engine: Engine) {
         let fm = FileManager.default
         do {
-            guard engine.hasD3DMetalBackup else { throw RMGError.message("Non c'è una copia di D3DMetal da ripristinare.") }
+            guard engine.hasD3DMetalBackup else { throw RMGError.message(String(localized: "Non c'è una copia di D3DMetal da ripristinare.")) }
             if Paths.exists(engine.d3dmetal) { try fm.trashItem(at: engine.d3dmetal, resultingItemURL: nil) }
             try fm.moveItem(at: engine.d3dmetalBackup, to: engine.d3dmetal)
             try Self.writeD3DMetalVersion(engine)
             reload()
-            d3dmetalMessage = "Ho ripristinato D3DMetal \(Self.d3dmetalVersion(at: engine.d3dmetal) ?? ""). La versione aggiornata è nel Cestino."
+            d3dmetalMessage = String(localized: "Ho ripristinato D3DMetal \(Self.d3dmetalVersion(at: engine.d3dmetal) ?? ""). La versione aggiornata è nel Cestino.")
         } catch {
             d3dmetalMessage = error.localizedDescription
         }
@@ -223,7 +223,7 @@ final class EngineStore {
                 p.waitUntilExit()
             }
         }
-        step("Monto \(dmg.lastPathComponent)…")
+        step(String(localized: "Monto \(dmg.lastPathComponent)…"))
         var lib: URL?
         var image: URL? = dmg
         // Al massimo due livelli: DMG di GPTK → DMG "Evaluation environment for Windows games".
@@ -232,21 +232,21 @@ final class EngineStore {
             mounts.append(mount)
             lib = findRedistLib(in: mount)
             image = lib == nil && mounts.count < 2 ? findDMG(in: mount) : nil
-            if image != nil { step("Monto \(image!.lastPathComponent)…") }
+            if image != nil { step(String(localized: "Monto \(image!.lastPathComponent)…")) }
         }
         guard let lib, let version = d3dmetalVersion(at: lib) else {
-            throw RMGError.message("In questo DMG non trovo redist/lib con D3DMetal.framework. Serve il DMG di Game Porting Toolkit di Apple.")
+            throw RMGError.message(String(localized: "In questo DMG non trovo redist/lib con D3DMetal.framework. Serve il DMG di Game Porting Toolkit di Apple."))
         }
         let ditto = URL(filePath: "/usr/bin/ditto")
         if !engine.hasD3DMetalBackup {
-            step("Salvo una copia di D3DMetal \(d3dmetalVersion(at: engine.d3dmetal) ?? "")…")
+            step(String(localized: "Salvo una copia di D3DMetal \(d3dmetalVersion(at: engine.d3dmetal) ?? "")…"))
             let status = try await Shell.run(ditto, [engine.d3dmetal.path, engine.d3dmetalBackup.path])
-            guard status == 0 else { throw RMGError.message("Non riesco a salvare la copia di D3DMetal (ditto, codice \(status)).") }
+            guard status == 0 else { throw RMGError.message(String(localized: "Non riesco a salvare la copia di D3DMetal (ditto, codice \(status)).")) }
         }
-        step("Installo D3DMetal \(version)…")
+        step(String(localized: "Installo D3DMetal \(version)…"))
         let status = try await Shell.run(ditto, [lib.path, engine.d3dmetal.path])
         guard status == 0 else {
-            throw RMGError.message("Copia non riuscita (ditto, codice \(status)). Usa «Ripristina» per tornare alla versione precedente.")
+            throw RMGError.message(String(localized: "Copia non riuscita (ditto, codice \(status)). Usa «Ripristina» per tornare alla versione precedente."))
         }
         _ = try? await Shell.run(URL(filePath: "/usr/bin/xattr"), ["-dr", "com.apple.quarantine", engine.d3dmetal.path])
         return version
@@ -257,7 +257,7 @@ final class EngineStore {
         Paths.ensure(mount)
         let status = try await Shell.run(URL(filePath: "/usr/bin/hdiutil"),
                                          ["attach", dmg.path, "-readonly", "-nobrowse", "-noautoopen", "-mountpoint", mount.path])
-        guard status == 0 else { throw RMGError.message("Non riesco a montare \(dmg.lastPathComponent) (hdiutil, codice \(status)).") }
+        guard status == 0 else { throw RMGError.message(String(localized: "Non riesco a montare \(dmg.lastPathComponent) (hdiutil, codice \(status)).")) }
         return mount
     }
 
@@ -283,7 +283,7 @@ final class EngineStore {
                                       progress: @escaping (String, Double) -> Void) async throws {
         let fm = FileManager.default
         let final = Paths.engines.appending(path: s.folder, directoryHint: .isDirectory)
-        if Paths.exists(final) { throw RMGError.message("I componenti Windows sono già pronti.") }
+        if Paths.exists(final) { throw RMGError.message(String(localized: "I componenti Windows sono già pronti.")) }
         // Cartella temporanea creata da RMG: si può rimuovere se l'import fallisce.
         let tmp = Paths.engines.appending(path: ".import-\(s.folder)", directoryHint: .isDirectory)
         try? fm.removeItem(at: tmp)
@@ -293,23 +293,23 @@ final class EngineStore {
             let contents = s.template.appending(path: "Contents")
             let ditto = URL(filePath: "/usr/bin/ditto")
 
-            progress("Preparo Windows…", 0.05)
-            try await check(Shell.run(URL(filePath: "/usr/bin/tar"), ["-xJf", s.archive.path, "-C", tmp.path]), "estrazione dei componenti")
+            progress(String(localized: "Preparo Windows…"), 0.05)
+            try await check(Shell.run(URL(filePath: "/usr/bin/tar"), ["-xJf", s.archive.path, "-C", tmp.path]), String(localized: "estrazione dei componenti"))
             try fm.moveItem(at: tmp.appending(path: "wswine.bundle"), to: tmp.appending(path: "wine"))
 
-            progress("Copio le librerie…", 0.55)
-            try await check(Shell.run(ditto, [contents.appending(path: "Frameworks").path, tmp.appending(path: "Frameworks").path]), "copia di Frameworks")
+            progress(String(localized: "Copio le librerie…"), 0.55)
+            try await check(Shell.run(ditto, [contents.appending(path: "Frameworks").path, tmp.appending(path: "Frameworks").path]), String(localized: "copia di Frameworks"))
 
-            progress("Copio la grafica (D3DMetal, DXVK)…", 0.75)
+            progress(String(localized: "Copio la grafica (D3DMetal, DXVK)…"), 0.75)
             try await check(Shell.run(ditto, [contents.appending(path: "SharedSupport/renderer").path, tmp.appending(path: "renderer").path]), "copia dei renderer")
 
-            progress("Copio i driver grafici…", 0.9)
-            try await check(Shell.run(ditto, [contents.appending(path: "Resources/vulkan").path, tmp.appending(path: "Resources/vulkan").path]), "copia di Vulkan")
+            progress(String(localized: "Copio i driver grafici…"), 0.9)
+            try await check(Shell.run(ditto, [contents.appending(path: "Resources/vulkan").path, tmp.appending(path: "Resources/vulkan").path]), String(localized: "copia di Vulkan"))
 
-            progress("Verifico…", 0.95)
+            progress(String(localized: "Verifico…"), 0.95)
             _ = try? await Shell.run(URL(filePath: "/usr/bin/xattr"), ["-dr", "com.apple.quarantine", tmp.path])
             guard Paths.exists(tmp.appending(path: "wine/bin/wine")), Paths.exists(tmp.appending(path: "wine/bin/wineserver")) else {
-                throw RMGError.message("L'archivio dei componenti è incompleto.")
+                throw RMGError.message(String(localized: "L'archivio dei componenti è incompleto."))
             }
             let info = describe(tmp, source: s.archive.path)
             let enc = JSONEncoder()
@@ -317,7 +317,7 @@ final class EngineStore {
             enc.dateEncodingStrategy = .iso8601
             try enc.encode(info).write(to: tmp.appending(path: "engine.json"))
             try fm.moveItem(at: tmp, to: final)
-            progress("Fatto", 1)
+            progress(String(localized: "Fatto"), 1)
         } catch {
             try? fm.removeItem(at: tmp)
             throw error
@@ -326,7 +326,7 @@ final class EngineStore {
 
     private static func check(_ status: Int32, _ what: String) throws {
         try Task.checkCancellation()
-        if status != 0 { throw RMGError.message("Errore durante \(what) (codice \(status)).") }
+        if status != 0 { throw RMGError.message(String(localized: "Errore durante \(what) (codice \(status)).")) }
     }
 
     /// Legge versioni e renderer disponibili da una cartella motore.

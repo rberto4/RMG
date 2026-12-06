@@ -306,9 +306,9 @@ struct FloatingTabBar: View {
     @Binding var selection: SidebarItem?
     @Namespace private var pill
 
-    static let items: [(SidebarItem, String, String)] = [
+    static let items: [(SidebarItem, LocalizedStringResource, String)] = [
         (.library, "Libreria", "square.grid.2x2"),
-        (.bottles, "Container", "shippingbox"),
+        (.bottles, LocalizedStringResource("sezione.container", defaultValue: "Container"), "shippingbox"),
         (.guide, "Guida", "questionmark.circle"),
         (.settings, "Impostazioni", "gearshape"),
     ]
@@ -327,7 +327,7 @@ struct FloatingTabBar: View {
         .accessibilityLabel("Sezioni")
     }
 
-    private func tab(_ item: SidebarItem, _ title: String) -> some View {
+    private func tab(_ item: SidebarItem, _ title: LocalizedStringResource) -> some View {
         let selected = (selection ?? .library) == item
         return Button { selection = item } label: {
             Text(title)

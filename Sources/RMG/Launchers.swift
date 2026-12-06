@@ -39,12 +39,12 @@ nonisolated enum Launchers {
     /// I launcher con l'interfaccia web (Chromium) spesso usano Direct3D 10, che D3DMetal non ha: girano con DXVK.
     /// Steam funziona anche con D3DMetal, così i giochi avviati da Steam usano la grafica migliore.
     static let all: [Launcher] = [
-        Launcher(id: "steam", name: "Steam", summary: "Il negozio di Valve, con la libreria più grande.", site: "steampowered.com",
+        Launcher(id: "steam", name: "Steam", summary: String(localized: "Il negozio di Valve, con la libreria più grande."), site: "steampowered.com",
                  installerURL: URL(string: "https://cdn.cloudflare.steamstatic.com/client/installer/SteamSetup.exe")!,
                  installerName: "SteamSetup.exe", trustedHosts: [".steamstatic.com", ".steampowered.com"],
                  programs: ["Program Files (x86)/Steam/steam.exe"],
                  monogram: "S", colors: [0x2A475E, 0x171A21], ink: 0x66C0F4),
-        Launcher(id: "epic", name: "Epic Games", summary: "Epic Games Store e i giochi gratis ogni settimana.", site: "epicgames.com",
+        Launcher(id: "epic", name: "Epic Games", summary: String(localized: "Epic Games Store e i giochi gratis ogni settimana."), site: "epicgames.com",
                  installerURL: URL(string: "https://launcher-public-service-prod06.ol.epicgames.com/launcher/api/installer/download/EpicGamesLauncherInstaller.msi")!,
                  installerName: "EpicGamesLauncherInstaller.msi", trustedHosts: [".epicgames.com", "epicgames-download1.akamaized.net"],
                  programs: ["Program Files (x86)/Epic Games/Launcher/Portal/Binaries/Win64/EpicGamesLauncher.exe",
@@ -53,12 +53,12 @@ nonisolated enum Launchers {
                             "Program Files (x86)/Epic Games/Launcher/Portal/Binaries/Win32/EpicGamesLauncher.exe"],
                  arguments: ["-SkipBuildPatchPrereq"], renderer: .dxvk,
                  monogram: "EPIC", colors: [0x3C3C3C, 0x121212]),
-        Launcher(id: "gog", name: "GOG Galaxy", summary: "Giochi senza DRM, anche i grandi classici.", site: "gog.com",
+        Launcher(id: "gog", name: "GOG Galaxy", summary: String(localized: "Giochi senza DRM, anche i grandi classici."), site: "gog.com",
                  installerURL: URL(string: "https://webinstallers.gog-statics.com/download/GOG_Galaxy_2.0.exe")!,
                  installerName: "GOG_Galaxy_2.0.exe", trustedHosts: [".gog-statics.com", ".gog.com"],
                  programs: ["Program Files (x86)/GOG Galaxy/GalaxyClient.exe", "Program Files/GOG Galaxy/GalaxyClient.exe"],
                  renderer: .dxvk, monogram: "GOG", colors: [0xA045C2, 0x5A1D78]),
-        Launcher(id: "ea", name: "EA app", summary: "Il launcher di Electronic Arts, al posto di Origin.", site: "ea.com",
+        Launcher(id: "ea", name: "EA app", summary: String(localized: "Il launcher di Electronic Arts, al posto di Origin."), site: "ea.com",
                  installerURL: URL(string: "https://origin-a.akamaihd.net/EA-Desktop-Client-Download/installer-releases/EAappInstaller.exe")!,
                  installerName: "EAappInstaller.exe", trustedHosts: ["origin-a.akamaihd.net", ".ea.com"],
                  programs: ["Program Files/Electronic Arts/EA Desktop/EA Desktop/EALauncher.exe",
@@ -68,23 +68,23 @@ nonisolated enum Launchers {
                  // L'interfaccia (Qt WebEngine, cioè Chromium) con l'accelerazione grafica manda in crash winemetal.
                  environment: ["QTWEBENGINE_CHROMIUM_FLAGS": "--disable-gpu --disable-gpu-compositing"],
                  renderer: .dxvk, monogram: "EA", colors: [0xFF5A4E, 0xC8102E]),
-        Launcher(id: "ubisoft", name: "Ubisoft Connect", summary: "I giochi Ubisoft e i loro salvataggi online.", site: "ubisoft.com",
+        Launcher(id: "ubisoft", name: "Ubisoft Connect", summary: String(localized: "I giochi Ubisoft e i loro salvataggi online."), site: "ubisoft.com",
                  installerURL: URL(string: "https://static3.cdn.ubi.com/orbit/launcher_installer/UbisoftConnectInstaller.exe")!,
                  installerName: "UbisoftConnectInstaller.exe", trustedHosts: [".ubi.com", ".ubisoft.com"],
                  programs: ["Program Files (x86)/Ubisoft/Ubisoft Game Launcher/UbisoftConnect.exe",
                             "Program Files (x86)/Ubisoft/Ubisoft Game Launcher/upc.exe"],
                  renderer: .dxvk, monogram: "U", colors: [0x2E8BFF, 0x0040B8]),
-        Launcher(id: "battlenet", name: "Battle.net", summary: "Blizzard e Activision: Diablo, Overwatch, Call of Duty.", site: "battle.net",
+        Launcher(id: "battlenet", name: "Battle.net", summary: String(localized: "Blizzard e Activision: Diablo, Overwatch, Call of Duty."), site: "battle.net",
                  installerURL: URL(string: "https://downloader.battle.net/download/getInstallerForGame?os=win&gameProgram=BATTLENET_APP&version=Live")!,
                  installerName: "Battle.net-Setup.exe", trustedHosts: [".battle.net", ".blizzard.com"],
                  programs: ["Program Files (x86)/Battle.net/Battle.net Launcher.exe", "Program Files (x86)/Battle.net/Battle.net.exe"],
                  renderer: .dxvk, monogram: "B", colors: [0x27A6FF, 0x0A4FB0]),
-        Launcher(id: "rockstar", name: "Rockstar Games", summary: "Il launcher di Rockstar e i suoi giochi.", site: "rockstargames.com",
+        Launcher(id: "rockstar", name: "Rockstar Games", summary: String(localized: "Il launcher di Rockstar e i suoi giochi."), site: "rockstargames.com",
                  installerURL: URL(string: "https://gamedownloads.rockstargames.com/public/installer/Rockstar-Games-Launcher.exe")!,
                  installerName: "Rockstar-Games-Launcher.exe", trustedHosts: [".rockstargames.com"],
                  programs: ["Program Files/Rockstar Games/Launcher/Launcher.exe"],
                  renderer: .dxvk, monogram: "R★", colors: [0xFFC531, 0xE58A00], ink: 0x111111),
-        Launcher(id: "amazon", name: "Amazon Games", summary: "I giochi inclusi in Prime Gaming.", site: "amazongames.com",
+        Launcher(id: "amazon", name: "Amazon Games", summary: String(localized: "I giochi inclusi in Prime Gaming."), site: "amazongames.com",
                  installerURL: URL(string: "https://download.amazongames.com/AmazonGamesSetup.exe")!,
                  installerName: "AmazonGamesSetup.exe", trustedHosts: [".amazongames.com"],
                  programs: ["users/*/AppData/Local/Amazon Games/App/Amazon Games.exe"],
@@ -165,12 +165,12 @@ nonisolated enum InstallerDownload {
                 let task = session.downloadTask(with: launcher.installerURL) { tmp, response, error in
                     do {
                         if let error { throw error }
-                        guard let tmp, let http = response as? HTTPURLResponse else { throw RMGError.message("Download non riuscito.") }
+                        guard let tmp, let http = response as? HTTPURLResponse else { throw RMGError.message(String(localized: "Download non riuscito.")) }
                         guard (200..<300).contains(http.statusCode) else {
-                            throw RMGError.message("Il sito di \(launcher.name) ha risposto con l'errore \(http.statusCode). Riprova più tardi.")
+                            throw RMGError.message(String(localized: "Il sito di \(launcher.name) ha risposto con l'errore \(http.statusCode). Riprova più tardi."))
                         }
                         guard let final = http.url, final.scheme == "https", launcher.trusts(final.host) else {
-                            throw RMGError.message("Il setup arriva da un indirizzo che non è di \(launcher.name): l'ho scartato.")
+                            throw RMGError.message(String(localized: "Il setup arriva da un indirizzo che non è di \(launcher.name): l'ho scartato."))
                         }
                         try verify(tmp, launcher: launcher)
                         let staged = folder.appending(path: ".\(launcher.installerName).download")
@@ -205,14 +205,14 @@ nonisolated enum InstallerDownload {
     /// Deve essere un eseguibile Windows («MZ») o un pacchetto MSI, di dimensione ragionevole.
     private static func verify(_ url: URL, launcher: Launcher) throws {
         let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
-        guard size > 0, size <= maxBytes else { throw RMGError.message("Il setup di \(launcher.name) ha una dimensione inattesa: l'ho scartato.") }
+        guard size > 0, size <= maxBytes else { throw RMGError.message(String(localized: "Il setup di \(launcher.name) ha una dimensione inattesa: l'ho scartato.")) }
         let h = try FileHandle(forReadingFrom: url)
         defer { try? h.close() }
         let head = [UInt8](try h.read(upToCount: 4) ?? Data())
         let isExe = head.starts(with: [0x4D, 0x5A])
         let isMSI = head.starts(with: [0xD0, 0xCF, 0x11, 0xE0])
         guard launcher.installerName.lowercased().hasSuffix(".msi") ? isMSI : isExe else {
-            throw RMGError.message("Il file scaricato non è un setup di Windows: l'ho scartato.")
+            throw RMGError.message(String(localized: "Il file scaricato non è un setup di Windows: l'ho scartato."))
         }
     }
 }
@@ -245,7 +245,7 @@ final class LauncherInstall {
                        in: place, launcher: launcher.id) { [weak self] created in
             guard let self else { return }
             guard let created else {
-                self.phase = .failed(bottles.createError ?? "Creazione annullata.")
+                self.phase = .failed(bottles.createError ?? String(localized: "Creazione annullata."))
                 return
             }
             self.install(launcher, into: created, engine: engine, settings: settings, bottles: bottles, runner: runner)
@@ -436,11 +436,11 @@ struct LauncherInstallProgress: View {
     @Environment(BottleStore.self) private var bottles
 
     var body: some View {
-        let name = install.launcher?.name ?? "il launcher"
+        let name = install.launcher?.name ?? String(localized: "il launcher")
         VStack(alignment: .leading, spacing: 14) {
-            step(.creating, "Preparo il container", bottles.createStep.isEmpty ? nil : bottles.createStep)
-            step(.downloading, "Scarico \(name) dal sito ufficiale", downloadDetail)
-            step(.installing, "Installo \(name)", "Segui la finestra di installazione: quando finisce, torno qui da solo.")
+            step(.creating, String(localized: "Preparo il container"), bottles.createStep.isEmpty ? nil : bottles.createStep)
+            step(.downloading, String(localized: "Scarico \(name) dal sito ufficiale"), downloadDetail)
+            step(.installing, "Installo \(name)", String(localized: "Segui la finestra di installazione: quando finisce, torno qui da solo."))
             switch install.phase {
             case .notFound:
                 VStack(alignment: .leading, spacing: 10) {
@@ -466,7 +466,7 @@ struct LauncherInstallProgress: View {
 
     private var downloadDetail: String? {
         guard install.phase == .downloading, install.received > 0 else { return nil }
-        return install.total > 0 ? "\(Paths.bytes(install.received)) di \(Paths.bytes(install.total))" : Paths.bytes(install.received)
+        return install.total > 0 ? String(localized: "\(Paths.bytes(install.received)) di \(Paths.bytes(install.total))") : Paths.bytes(install.received)
     }
 
     private func rank(_ p: LauncherInstall.Phase) -> Int {
@@ -511,5 +511,97 @@ struct LauncherInstallProgress: View {
             }
             Spacer(minLength: 0)
         }
+    }
+}
+
+// MARK: - Giochi di Steam
+
+/// I giochi della libreria di Steam partono solo tramite Steam: avviati direttamente chiedono a Steam di riavviarli
+/// e si chiudono subito (codice 1). Regola generale: un eseguibile in `steamapps/common/<cartella>` di un container
+/// con Steam si avvia con `steam.exe -applaunch <appid>`, con l'appid letto dall'`appmanifest` di quella cartella.
+nonisolated enum SteamGames {
+    struct Launch: Hashable, Sendable {
+        let appID: String
+        let steamExe: URL
+        /// Cartella del gioco (`steamapps/common/<cartella>`): RMG lo considera aperto finché gira qualcosa da lì.
+        let installDir: URL
+    }
+
+    static func launch(for exe: URL, in bottle: Bottle) -> Launch? {
+        let parts = exe.standardizedFileURL.pathComponents
+        guard let i = parts.indices.dropLast(2).last(where: {
+            parts[$0].lowercased() == "steamapps" && parts[$0 + 1].lowercased() == "common"
+        }) else { return nil }
+        let steamapps = URL(filePath: NSString.path(withComponents: Array(parts[...i])), directoryHint: .isDirectory)
+        let folder = parts[i + 2]
+        guard let appID = appID(installedIn: folder, steamapps: steamapps), let steamExe = steamExe(in: bottle, near: steamapps)
+        else { return nil }
+        return Launch(appID: appID, steamExe: steamExe,
+                      installDir: steamapps.appending(path: "common/\(folder)", directoryHint: .isDirectory))
+    }
+
+    /// Giochi con Easy Anti-Cheat: Steam avvia il programma dell'anti-cheat, che su Mac non funziona e blocca il gioco.
+    /// Il gioco vero è indicato in `EasyAntiCheat/Settings.json` («executable»): RMG avvia quello, con Steam aperto,
+    /// se è stato scelto lui o un programma nella cartella principale del gioco (dove sta l'avvio dell'anti-cheat).
+    static func unprotectedGame(for exe: URL, launch: Launch) -> URL? {
+        guard let real = antiCheatExecutable(in: launch.installDir) else { return nil }
+        let chosen = exe.standardizedFileURL
+        let sameFile = chosen.path.caseInsensitiveCompare(real.path) == .orderedSame
+        let inRoot = chosen.deletingLastPathComponent().path.caseInsensitiveCompare(launch.installDir.standardizedFileURL.path) == .orderedSame
+        return sameFile || inRoot ? real : nil
+    }
+
+    /// Il programma del gioco protetto da Easy Anti-Cheat, se esiste.
+    static func antiCheatExecutable(in installDir: URL) -> URL? {
+        guard let eac = child(installDir, "EasyAntiCheat"), let settings = child(eac, "Settings.json"),
+              let data = try? Data(contentsOf: settings),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let path = json["executable"] as? String, !path.isEmpty, !path.contains("..") else { return nil }
+        // Percorso in stile Windows («bin\\dbxv2.exe»): le maiuscole sul disco possono essere diverse.
+        var url: URL? = installDir.standardizedFileURL
+        for part in path.split(whereSeparator: { $0 == "\\" || $0 == "/" }) { url = url.flatMap { child($0, String(part)) } }
+        guard let url, url.pathExtension.lowercased() == "exe" else { return nil }
+        return url
+    }
+
+    /// Elemento di una cartella, senza badare alle maiuscole.
+    private static func child(_ dir: URL, _ name: String) -> URL? {
+        let exact = dir.appending(path: name)
+        if Paths.exists(exact) { return exact }
+        let items = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []
+        return items.first { $0.lastPathComponent.caseInsensitiveCompare(name) == .orderedSame }
+    }
+
+    /// L'appid dell'`appmanifest_*.acf` la cui `installdir` è la cartella del gioco.
+    private static func appID(installedIn folder: String, steamapps: URL) -> String? {
+        let files = (try? FileManager.default.contentsOfDirectory(at: steamapps, includingPropertiesForKeys: nil)) ?? []
+        for f in files where f.lastPathComponent.hasPrefix("appmanifest_") && f.pathExtension == "acf" {
+            guard let text = try? String(contentsOf: f, encoding: .utf8) else { continue }
+            let values = keyValues(text)
+            if values["installdir"]?.caseInsensitiveCompare(folder) == .orderedSame,
+               let id = values["appid"], !id.isEmpty, id.allSatisfy(\.isNumber) { return id }
+        }
+        return nil
+    }
+
+    /// Le coppie `"chiave"  "valore"` di primo livello che servono (il formato è il KeyValues di Valve).
+    static func keyValues(_ text: String) -> [String: String] {
+        var out: [String: String] = [:]
+        for line in text.split(whereSeparator: \.isNewline) {
+            let quoted = line.split(separator: "\"", omittingEmptySubsequences: false)
+            // «	"appid"		"990080"» → ["\t", "appid", "\t\t", "990080", ""]
+            guard quoted.count >= 5 else { continue }
+            let key = quoted[1].lowercased()
+            if out[key] == nil { out[key] = String(quoted[3]) }
+        }
+        return out
+    }
+
+    /// steam.exe del container: quello riconosciuto, altrimenti accanto a `steamapps` o nel percorso standard.
+    private static func steamExe(in bottle: Bottle, near steamapps: URL) -> URL? {
+        if let l = bottle.launcher, l.launcher.id == "steam" { return l.program }
+        let candidates = [steamapps.deletingLastPathComponent().appending(path: "steam.exe"),
+                          bottle.driveC.appending(path: "Program Files (x86)/Steam/steam.exe")]
+        return candidates.first { Paths.exists($0) }
     }
 }

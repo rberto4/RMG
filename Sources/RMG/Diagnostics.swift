@@ -49,30 +49,30 @@ nonisolated struct Diagnosis: Sendable {
         var suggested: Renderer?
 
         if !Rosetta.isInstalled {
-            hints.append("Rosetta 2 non è installata: i giochi Windows non possono girare. Installala da Impostazioni.")
+            hints.append(String(localized: "Rosetta 2 non è installata: i giochi Windows non possono girare. Installala da Impostazioni."))
         }
         if lower.contains("failed to create vulkan instance") {
-            hints.append("Vulkan non si avvia (DXVK/MoltenVK). Prova con la grafica D3DMetal.")
+            hints.append(String(localized: "Vulkan non si avvia (DXVK/MoltenVK). Prova con la grafica D3DMetal."))
         }
         if settings.renderer == .d3dmetal && (lower.contains("d3d11corecreatedevice") || (lower.contains("d3d10") && lower.contains("err"))) {
-            hints.append("Il programma usa Direct3D 10, che D3DMetal non supporta (capita spesso con launcher e installer): usa DXVK.")
+            hints.append(String(localized: "Il programma usa Direct3D 10, che D3DMetal non supporta (capita spesso con launcher e installer): usa DXVK."))
             suggested = .dxvk
         }
         if (settings.renderer == .dxmt || settings.renderer == .dxvk) && lower.contains("d3d12") {
-            hints.append("Il programma usa DirectX 12: con \(settings.renderer.title) non funziona, usa D3DMetal.")
+            hints.append(String(localized: "Il programma usa DirectX 12: con \(settings.renderer.title) non funziona, usa D3DMetal."))
             suggested = .d3dmetal
         }
         if settings.metalFX && (lower.contains("newcomputepipelinestatewithdescriptor") || lower.contains("nsinvalidargumentexception")) {
-            hints.append("D3DMetal è andato in crash con MetalFX attivo (su macOS 27 è instabile): spegni «MetalFX al posto di DLSS» nelle impostazioni e riprova.")
+            hints.append(String(localized: "D3DMetal è andato in crash con MetalFX attivo (su macOS 27 è instabile): spegni «MetalFX al posto di DLSS» nelle impostazioni e riprova."))
         }
         if lower.contains("battleye") || lower.contains("beservice") || lower.contains("easyanticheat") {
-            hints.append("È intervenuto un anti-cheat (BattlEye o Easy Anti-Cheat): disattivalo nelle impostazioni del launcher o con l'argomento di avvio indicato dallo sviluppatore. Vedi la Guida.")
+            hints.append(String(localized: "È intervenuto un anti-cheat (BattlEye o Easy Anti-Cheat): disattivalo nelle impostazioni del launcher o con l'argomento di avvio indicato dallo sviluppatore. Vedi la Guida."))
         }
         if hadOrphan {
-            hints.append("Prima dell'avvio c'era un processo bloccato dello stesso container: l'ho chiuso. Riprova.")
+            hints.append(String(localized: "Prima dell'avvio c'era un processo bloccato dello stesso container: l'ho chiuso. Riprova."))
         }
         if !settings.diagnostic {
-            hints.append("Per avere più dettagli attiva «Modalità diagnostica» nelle impostazioni e riprova.")
+            hints.append(String(localized: "Per avere più dettagli attiva «Modalità diagnostica» nelle impostazioni e riprova."))
         }
         let tail = errors.isEmpty ? Array(lines.filter { !$0.hasPrefix("[RMG]") }.suffix(8)) : Array(errors)
         return Diagnosis(errorLines: tail, hints: hints, suggestedRenderer: suggested)

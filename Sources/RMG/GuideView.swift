@@ -1,12 +1,14 @@
 import SwiftUI
 
-/// La Guida: testo in `Resources/Guida.md`, diviso in sezioni dai titoli "## ".
+/// La Guida: testo in `Resources/<lingua>.lproj/Guida.md`, diviso in sezioni dai titoli "## ".
 /// Si modifica il file, non il codice. Righe "- " = elenco puntato, il resto = paragrafi (markdown in linea).
 struct GuideView: View {
     @ViewState private var query = ""
+    /// Sezione selezionata con il controller.
+    @ViewState private var focus: Int?
 
     private static let sections: [(title: String, lines: [String])] = {
-        let dev = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../Resources/Guida.md")
+        let dev = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../Resources/it.lproj/Guida.md")
         let text = [Bundle.main.url(forResource: "Guida", withExtension: "md"), dev].compactMap { $0 }
             .lazy.compactMap { try? String(contentsOf: $0, encoding: .utf8) }.first ?? ""
         var out: [(String, [String])] = []
@@ -27,6 +29,7 @@ struct GuideView: View {
     }
 
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 if visible.isEmpty {
@@ -51,11 +54,30 @@ struct GuideView: View {
                     .padding(20)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .glassEffect(in: .rect(cornerRadius: 18))
+                    .padFocus(focus.map { visible.indices.contains($0) && visible[$0].title == section.title } == true,
+                              cornerRadius: 18, scale: 1)
+                    .id(section.title)
                 }
             }
             .padding(24)
             .frame(maxWidth: 760, alignment: .leading)
             .frame(maxWidth: .infinity)
+        }
+        .onChange(of: focus) { _, new in
+            guard let new, visible.indices.contains(new) else { return }
+            withAnimation(.smooth(duration: 0.3)) { proxy.scrollTo(visible[new].title, anchor: .top) }
+        }
+        }
+        .padControls(hints: [PadHint(dpad: String(localized: "Sezioni della guida"))]) { c in
+            switch c {
+            case .up, .down:
+                guard !visible.isEmpty else { return true }
+                let next = (focus ?? -1) + (c == .up ? -1 : 1)
+                focus = min(max(next, 0), visible.count - 1)
+                return true
+            default:
+                return false
+            }
         }
         .rmgBackground()
         .navigationTitle("Guida")

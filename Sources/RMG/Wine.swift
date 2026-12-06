@@ -105,6 +105,10 @@ final class WineRunner {
         var hadOrphan = false
         /// Chiuso con Ferma / Chiudi tutto: non è un crash, niente diagnostica.
         var stoppedByUser = false
+        /// Gioco avviato tramite un launcher (Steam): fino a questo momento aspetto che compaia.
+        var waitUntil: Date?
+        /// A fine gioco il launcher resta aperto (Steam sincronizza i salvataggi nel cloud dopo la chiusura).
+        var keepsLauncher = false
 
         var duration: TimeInterval { (ended ?? .now).timeIntervalSince(started) }
     }
@@ -165,7 +169,14 @@ final class WineRunner {
         for s in running where s.processExited {
             let dir = (s.windowsDir ?? "").lowercased()
             let alive = !dir.isEmpty && commands.contains { $0.hasPrefix(dir) }
-            if !alive { await endGame(s.id) }
+            if alive {
+                // Il gioco c'è: da qui in poi la sessione finisce quando si chiude.
+                if s.waitUntil != nil, let i = sessions.firstIndex(where: { $0.id == s.id }) { sessions[i].waitUntil = nil }
+            } else if let wait = s.waitUntil, wait > .now {
+                continue // Steam lo sta ancora avviando
+            } else {
+                await endGame(s.id)
+            }
         }
     }
 
@@ -175,7 +186,7 @@ final class WineRunner {
         let s = sessions[i]
         onGameEnded?(s)
         // Chiudo i residui (launcher, servizi) se nella bottiglia non gira nient'altro.
-        if let bottle = s.bottle, let engine = s.engine, running(in: bottle).isEmpty {
+        if !s.keepsLauncher, let bottle = s.bottle, let engine = s.engine, running(in: bottle).isEmpty {
             await killAll(bottle, engine: engine)
         }
     }
@@ -197,7 +208,8 @@ final class WineRunner {
     /// Avvia un programma Windows nella bottiglia e scrive un log per la sessione.
     @discardableResult
     func launch(_ args: [String], title: String, in bottle: Bottle, engine: Engine,
-                settings: RunSettings? = nil, cwd: URL? = nil, game: Game? = nil) async throws -> Session {
+                settings: RunSettings? = nil, cwd: URL? = nil, game: Game? = nil,
+                viaLauncher: (windowsDir: String, wait: TimeInterval)? = nil, keepOthers: Bool = false) async throws -> Session {
         let s = settings ?? bottle.file.settings
         let hadOrphan = try await cleanOrphans(bottle, engine: engine)
 
@@ -217,7 +229,14 @@ final class WineRunner {
 
         var session = Session(bottleID: bottle.id, title: title, started: .now, log: log)
         session.gameID = game?.id
-        session.windowsDir = game?.windowsDir
+        session.windowsDir = viaLauncher?.windowsDir ?? game?.windowsDir
+        if let via = viaLauncher {
+            // Il processo avviato è il launcher, non il gioco: la sessione segue la cartella del gioco.
+            session.processExited = true
+            session.waitUntil = .now + via.wait
+            session.keepsLauncher = true
+        }
+        if keepOthers { session.keepsLauncher = true }
         session.bottle = bottle
         session.engine = engine
         session.hadOrphan = hadOrphan
@@ -250,7 +269,7 @@ final class WineRunner {
         startedHere.insert(bottle.id)
         let status = try await Shell.run(engine.wine, args, env: env, output: handle)
         _ = try await Shell.run(engine.wineserver, ["-w"], env: env, output: handle)
-        if status != 0 { throw RMGError.message("«\(args.joined(separator: " "))» è terminato con codice \(status).") }
+        if status != 0 { throw RMGError.message(String(localized: "«\(args.joined(separator: " "))» è terminato con codice \(status).")) }
     }
 
     /// Esegue un .exe, .msi o .bat scelto dall'utente. Gli installer girano con DXVK (vedi `Compatibility.plan`)
@@ -291,9 +310,59 @@ final class WineRunner {
     /// Avvia un gioco della libreria con le sue impostazioni (o quelle della bottiglia) e i suoi argomenti.
     func play(_ game: Game, in bottle: Bottle, engine: Engine) async throws {
         let exe = bottle.driveC.appending(path: game.exe)
-        guard Paths.exists(exe) else { throw RMGError.message("Non trovo \(game.exe) nel C: del container «\(bottle.name)».") }
+        guard Paths.exists(exe) else { throw RMGError.message(String(localized: "Non trovo \(game.exe) nel C: del container «\(bottle.name)».")) }
+        if let steam = SteamGames.launch(for: exe, in: bottle), let real = SteamGames.unprotectedGame(for: exe, launch: steam) {
+            // Easy Anti-Cheat non funziona su Mac: il gioco parte direttamente (solo offline), con Steam già aperto.
+            try await ensureSteam(steam, in: bottle, engine: engine)
+            try await launch([real.path] + game.argumentList, title: game.name, in: bottle, engine: engine,
+                             settings: game.settings ?? bottle.file.settings, cwd: real.deletingLastPathComponent(),
+                             game: game, keepOthers: true)
+            return
+        }
+        if let steam = SteamGames.launch(for: exe, in: bottle) {
+            // Giochi di Steam: li avvia Steam (aprendolo se serve), altrimenti si chiudono subito.
+            try await launch([steam.steamExe.path, "-applaunch", steam.appID] + game.argumentList, title: game.name,
+                             in: bottle, engine: engine, settings: game.settings ?? bottle.file.settings,
+                             cwd: steam.steamExe.deletingLastPathComponent(), game: game,
+                             viaLauncher: (windowsDir(steam.installDir, in: bottle), 120))
+            return
+        }
         try await launch([exe.path] + game.argumentList, title: game.name, in: bottle, engine: engine,
                          settings: game.settings ?? bottle.file.settings, cwd: exe.deletingLastPathComponent(), game: game)
+    }
+
+    /// Apre Steam nel container, se non è già aperto, e aspetta che sia pronto: i giochi avviati direttamente lo cercano subito.
+    private func ensureSteam(_ steam: SteamGames.Launch, in bottle: Bottle, engine: Engine) async throws {
+        let steamDir = windowsDir(steam.steamExe.deletingLastPathComponent(), in: bottle).lowercased()
+        func steamProcesses() async -> (steam: Bool, ready: Bool) {
+            guard WineEnvironment.serverPID(prefix: bottle.prefix) != nil else { return (false, false) }
+            let commands = await Shell.capture(URL(filePath: "/bin/ps"), ["-axo", "command="]).lowercased()
+            let running = commands.contains(steam.steamExe.path.lowercased()) || commands.contains(steamDir + "steam.exe")
+            return (running, running && commands.contains("steamwebhelper.exe"))
+        }
+        let now = await steamProcesses()
+        // Steam aperto prima di questa esecuzione di RMG non è un residuo da chiudere: il gioco ne ha bisogno.
+        if now.steam { startedHere.insert(bottle.id) }
+        if now.ready { return }
+        if !now.steam {
+            try await launch([steam.steamExe.path, "-silent"], title: "Steam", in: bottle, engine: engine,
+                             cwd: steam.steamExe.deletingLastPathComponent())
+        }
+        for _ in 0..<120 {
+            try await Task.sleep(for: .seconds(1))
+            if await steamProcesses().ready {
+                try await Task.sleep(for: .seconds(8)) // accesso all'account
+                return
+            }
+        }
+        throw RMGError.message(String(localized: "Steam non si è aperto: aprilo dal container «\(bottle.name)» e riprova."))
+    }
+
+    /// Percorso Windows («C:\\…\\») di una cartella del C:, come lo mostra `ps` per i processi Wine.
+    private func windowsDir(_ url: URL, in bottle: Bottle) -> String {
+        let c = bottle.driveC.standardizedFileURL.path + "/"
+        let rel = String(url.standardizedFileURL.path.dropFirst(c.count))
+        return "C:\\" + rel.replacing("/", with: "\\") + (rel.hasSuffix("/") ? "" : "\\")
     }
 
     /// Strumenti di Wine: cmd, winecfg, regedit, taskmgr, joy.cpl (prova dei controller).

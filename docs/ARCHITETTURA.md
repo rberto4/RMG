@@ -1,13 +1,13 @@
 # Architettura di RMG
 
-Note tecniche per chi sviluppa RMG. Per l'uso dell'app vedi il [README](../README.md) e la pagina Guida dentro l'app (`Resources/Guida.md`).
+Note tecniche per chi sviluppa RMG. Per l'uso dell'app vedi il [README](../README.md) e la pagina Guida dentro l'app (`Resources/<lingua>.lproj/Guida.md`).
 
 ## Principi
 
 1. **Wine non si compila**: RMG riusa i motori già compilati di Sikarugir.
 2. **Semplicità**: pochi file, `@Observable`, persistenza in JSON.
 3. **Nessuna configurazione manuale** per l'utente.
-4. **Interfaccia in italiano**. Nei testi per l'utente non si nominano il motore, Sikarugir o Wine. Le bottiglie si chiamano «container» e le opzioni tecniche stanno sotto «Avanzate».
+4. **Testi scritti in italiano** e tradotti (vedi «Lingue»). Nei testi per l'utente non si nominano il motore, Sikarugir o Wine. Le bottiglie si chiamano «container» e le opzioni tecniche stanno sotto «Avanzate».
 5. **Mai cancellare file dell'utente** (container, giochi, motori) senza una conferma esplicita nell'interfaccia. Quello che si elimina finisce nel Cestino.
 6. **Niente preset per singoli giochi**: solo regole generiche, più i consigli nella Guida. Fanno eccezione i **launcher** (Steam, Epic…), che hanno un profilo in `Launchers.swift`: sono pochi, stabili e non dipendono dai giochi.
 
@@ -36,7 +36,9 @@ Con i soli Command Line Tools la macro `@State` di macOS 27 non è disponibile. 
 | `Engines.swift` / `EnginesView.swift` | Import dei motori da Sikarugir, renderer, aggiornamento di D3DMetal |
 | `Bottles.swift` / `BottlesView.swift` / `BottleSettingsForm.swift` | Container: creazione, impostazioni, programmi recenti |
 | `Library.swift` / `LibraryView.swift` / `GameDetailView.swift` / `AddGameWizard.swift` | Libreria dei giochi |
+| `InstalledGames.swift` | Giochi installati con Steam, aggiunti da soli alla libreria |
 | `Controllers.swift` / `Helpers/rmg-controller.c` | Controller: elenco dei pad collegati, procedura guidata di configurazione, mappature salvate |
+| `PadNavigation.swift` | Navigazione di RMG col controller: comandi, selezione, legenda dei tasti |
 | `Wine.swift` | `WineRunner` e `WineEnvironment`: avvio dei processi, variabili d'ambiente, log |
 | `Compatibility.swift` / `Diagnostics.swift` | Regole automatiche: installer, anti-cheat, diagnosi dei crash |
 | `Covers.swift` | Copertine locali e SteamGridDB (facoltativo) |
@@ -99,6 +101,8 @@ Sono uguali per tutti i giochi e stanno in `Compatibility.swift` e `Diagnostics.
 
 - **Installer**: i file `.msi` e quelli con «setup» o «install» nel nome girano con DXVK, perché molti usano Direct3D 10. Il container non viene modificato. RMG conserva una copia dei setup fino a 2 GB, per «Reinstalla».
 - **Diagnosi**: se un programma si chiude entro 20 secondi, RMG legge il log. Quando l'errore indica chiaramente il renderer sbagliato (Direct3D 10 con D3DMetal, DirectX 12 con DXVK/DXMT), propone di cambiarlo.
+- **Aggiunta automatica** (`InstalledGames`, `LibraryStore.importInstalled`): per ogni container raggiungibile con Steam legge `libraryfolders.vdf` (solo librerie sul C:) e gli `appmanifest_*.acf` con `StateFlags & 4` (installato). Salta i componenti di Steam (appid 228980). L'eseguibile è il più grande della cartella del gioco fino a 5 livelli, escluse cartelle (redist, installer, anti-cheat, `Engine`) e programmi accessori (unins…, crash…): basta che sia nella cartella giusta, perché lo avvia comunque Steam, e per Unreal è quello in `Binaries/Win64`. Copertina e sfondo: CDN di Steam (`library_600x900_2x.jpg`, `library_hero.jpg`, si invia solo l'appid), poi SteamGridDB se c'è la chiave, poi la cache `appcache/librarycache`. La chiave di un gioco è container + `steamapps/common/<cartella>` (`InstalledGames.importKey`), ricavabile dal solo `Game.exe`: evita doppioni con i giochi aggiunti a mano e, in `ignoredImports` di `library.json`, ricorda i giochi tolti dall'utente. Gira all'avvio, quando RMG torna in primo piano, a fine gioco, al montaggio dei dischi e ogni 60 s; si spegne con `autoImport` in `settings.json`. I giochi aggiunti vengono annunciati da `ImportedBanner` nella libreria.
+- **Giochi di Steam** (`SteamGames`): un eseguibile in `steamapps/common/<cartella>` di un container con Steam parte con `steam.exe -applaunch <appid>` (appid dall'`appmanifest_*.acf` con quella `installdir`). Avviati direttamente si chiuderebbero subito chiedendo a Steam di riavviarli. La sessione segue la cartella del gioco e aspetta fino a 2 minuti che compaia. Eccezione, Easy Anti-Cheat: se nella cartella del gioco c'è `EasyAntiCheat/Settings.json`, Steam avvierebbe il bootstrapper dell'anti-cheat (che su Mac fallisce); RMG apre Steam con `-silent` se serve (pronto quando compare `steamwebhelper.exe`), poi avvia direttamente l'«executable» indicato lì, offline. Vale se l'utente ha scelto quell'eseguibile o uno nella cartella principale del gioco; la scheda del gioco lo dice.
 - **Anti-cheat**: riconosciuti dai loro file nella cartella del gioco (BattlEye, Easy Anti-Cheat, Vanguard, Ricochet, EA Javelin…), non dal nome del gioco.
 
 ## Configurazione guidata dei launcher
@@ -121,11 +125,22 @@ Wine legge i controller con la libreria SDL del motore (`Frameworks/libSDL2-2.0.
 - `rmg-controller` (`Helpers/rmg-controller.c`) carica la **stessa** libreria SDL del motore, con le stesse variabili (`SDL_JOYSTICK_MFI=0`, `SDL_GAMECONTROLLERCONFIG`), e scrive su stdout righe JSON: l'elenco dei pad (GUID, «riconosciuto», posizione degli assi) e i singoli tasti, assi e croci direzionali. È compilato per x86_64 da `make-app.sh` perché la libreria del motore è solo Intel: gira con Rosetta, come i giochi. Si chiude quando RMG non c'è più.
 - `ControllersSection` (Impostazioni → Controller) lo tiene aperto solo mentre la sezione è visibile. La procedura guidata (`ControllerSetupSheet`) chiede un comando alla volta e costruisce la riga di mappatura standard (`GUID,nome,a:b2,dpup:h0.1,leftx:a0,lefttrigger:+a2,…`); i grilletti a riposo in fondo diventano `aN`, le croci direzionali fatte con assi `+aN`/`-aN`. Ogni comando fisico si usa una volta sola.
 - Le mappature stanno in `controllers.json`. `WineEnvironment` le passa a ogni avvio in `SDL_GAMECONTROLLERCONFIG` (una per riga), che Wine legge quando il container si accende (winebus parte con il wineserver): un container già acceso va chiuso e riaperto. Dopo il salvataggio RMG riavvia `rmg-controller` e controlla che il pad risulti riconosciuto.
+- **Navigazione col controller** (`PadNavigation.swift`): `PadNavigator` avvia `rmg-controller --nav` solo mentre RMG è in primo piano (lo chiude quando un gioco va davanti, così il controller è tutto del gioco). In questa modalità l'helper usa l'API «game controller» di SDL con le mappature salvate: tasti standard A/B/X/Y/LB/RB/Menu, croce direzionale e levetta sinistra ridotta a quattro direzioni. Le direzioni tenute premute si ripetono. Le pagine si registrano con `.padControls(hints:handle:)`: l'ultima visibile riceve i comandi e la sua legenda (`PadLegend`) appare in basso; i simboli seguono il tipo di controller (PlayStation o Xbox). Il primo tasto mostra solo la selezione; il mouse la nasconde; niente comandi con un foglio o un avviso aperto. Sopra le pagine c'è un gestore globale (`setGlobal(always:idle:handle:)` in `RootView`): LB/RB cambiano sezione, Menu alterna lo schermo intero, B torna alla Libreria quando nessuna pagina lo usa. Le pagine calcolano le righe della selezione con le stesse colonne delle loro griglie adattive (larghezza misurata con `onGeometryChange`) e scorrono con `ScrollViewReader`: Libreria (`LibraryFocus`: hero, «Continua a giocare», griglia; X scorre i container, B toglie il filtro), scheda del gioco, Container (`ContainerFocus`: container e launcher della configurazione guidata), pagina del container (`DetailFocus`: Avvia, Chiudi tutto, strumenti), Guida (sezione per sezione) e Impostazioni (solo scorrimento per sezioni: i controlli restano al mouse). Per provarla senza controller: avviare RMG con `RMG_PAD_DEBUG=1` e inviare la notifica distribuita `local.rmg.pad` con oggetto `up`, `down`, `left`, `right`, `a`, `b`, `x`, `y`, `lb`, `rb` o `menu`. A fine gioco, se si usava il controller, RMG torna in primo piano.
+- I giochi di Steam lasciano Steam aperto a fine partita (`keepsLauncher`): chiuderlo subito interromperebbe la sincronizzazione dei salvataggi nel cloud.
 - Il riquadro «Controller» del container apre `control joy.cpl` per provare tasti e levette dentro Windows.
+
+## Lingue
+
+RMG segue la lingua del sistema: inglese, italiano, spagnolo e francese; per le altre lingue usa l'inglese (`CFBundleDevelopmentRegion` = `en`, `CFBundleLocalizations` in `make-app.sh`).
+
+- Nel codice i testi sono in italiano e fanno da chiave: le stringhe di SwiftUI (`Text("…")`, `Button("…")`) sono già localizzabili, le altre si scrivono `String(localized: "…")`. I messaggi di log (`[RMG] …`), i nomi dei launcher e i percorsi non si traducono.
+- Le traduzioni sono in `Resources/<lingua>.lproj/Localizable.strings`; `it.lproj` è vuoto perché la chiave è già il testo.
+- `Tools/strings.sh` estrae i testi col compilatore (`-emit-localized-strings`, senza Xcode) e per ogni lingua elenca le chiavi mancanti (`+`) e quelle non più usate (`-`). Va lanciato dopo aver cambiato un testo.
+- Per provare una lingua: `open ~/Applications/RMG.app --args -AppleLanguages "(es)"`.
 
 ## Guida
 
-Il testo è in `Resources/Guida.md`:
+Il testo è in `Resources/<lingua>.lproj/Guida.md` (l'originale è quello italiano):
 
 - ogni `## Titolo` è una sezione;
 - le righe che iniziano con `- ` sono elenchi puntati;

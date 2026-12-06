@@ -29,7 +29,7 @@ nonisolated enum Paths {
     /// Nome di file sicuro (niente "/" o ":").
     static func safeName(_ s: String) -> String {
         let cleaned = s.replacing(/[\/:\\]/, with: "-").trimmingCharacters(in: .whitespacesAndNewlines)
-        return cleaned.isEmpty ? "Senza nome" : cleaned
+        return cleaned.isEmpty ? String(localized: "Senza nome") : cleaned
     }
 
     static func bytes(_ n: Int64) -> String {
@@ -81,7 +81,7 @@ nonisolated struct VolumeInfo: Sendable {
         case "apfs", "hfs":
             return caseSensitive ? .caseSensitive : .ok
         default:
-            return .blocked("Il disco «\(name)» è formattato \(formatDescription): i giochi Windows hanno bisogno di link simbolici e permessi POSIX, che funzionano solo con APFS o Mac OS esteso.")
+            return .blocked(String(localized: "Il disco «\(name)» è formattato \(formatDescription): i giochi Windows hanno bisogno di link simbolici e permessi POSIX, che funzionano solo con APFS o Mac OS esteso."))
         }
     }
 
@@ -120,6 +120,8 @@ nonisolated struct SettingsFile: Codable, Sendable {
     var onboardingDone: Bool?
     /// Altri dischi (o cartelle) dove tenere dei container, oltre alla Libreria RMG.
     var extraLocations: [StorageLocation]?
+    /// Aggiungere da soli alla libreria i giochi installati con Steam (nil = sì).
+    var autoImport: Bool?
 
     static let standard = SettingsFile(libraryPath: Paths.defaultLibrary.path)
 }
@@ -171,7 +173,7 @@ nonisolated struct ContainerPlace: Identifiable, Hashable, Sendable {
     var isAvailable: Bool { bottlesDir != nil }
     /// Nome per l'interfaccia: il nome del disco.
     var title: String {
-        if let volume { return volume.isInternal ? "Questo Mac" : volume.name }
+        if let volume { return volume.isInternal ? String(localized: "Questo Mac") : volume.name }
         return URL(filePath: storedPath).lastPathComponent
     }
 
@@ -216,6 +218,11 @@ final class AppSettings {
         set { file.defaultEngine = newValue; save() }
     }
 
+    var autoImport: Bool {
+        get { file.autoImport ?? true }
+        set { file.autoImport = newValue; save() }
+    }
+
     var steamGridDBKey: String {
         get { file.steamGridDBKey ?? "" }
         set { file.steamGridDBKey = newValue.trimmingCharacters(in: .whitespacesAndNewlines); save() }
@@ -239,9 +246,9 @@ final class AppSettings {
 
     /// Aggiunge un disco per i container. Restituisce un messaggio se non va bene.
     func addContainerLocation(_ url: URL) -> String? {
-        guard let vol = VolumeInfo.of(url) else { return "Non riesco a leggere questo disco." }
+        guard let vol = VolumeInfo.of(url) else { return String(localized: "Non riesco a leggere questo disco.") }
         if containerPlaces.contains(where: { $0.volume?.uuid != nil && $0.volume?.uuid == vol.uuid }) {
-            return "Su «\(vol.name)» c'è già una cartella per i container."
+            return String(localized: "Su «\(vol.name)» c'è già una cartella per i container.")
         }
         Paths.ensure(url.appending(path: "Bottles"))
         file.extraLocations = (file.extraLocations ?? []) + [StorageLocation(url)]

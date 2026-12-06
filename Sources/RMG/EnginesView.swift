@@ -16,11 +16,11 @@ struct ComponentsSection: View {
                 ProgressView(value: engines.importProgress) { Text(engines.importStep) }
                 Button("Annulla", role: .cancel) { engines.cancelImport() }
             } else if let engine = engines.engine(settings.defaultEngine) {
-                LabeledContent("Componenti Windows") { StatusBadge(text: "Pronti", color: .green) }
+                LabeledContent("Componenti Windows") { StatusBadge(text: String(localized: "Pronti"), color: .green) }
                 LabeledContent("Grafica D3DMetal", value: engine.info.d3dmetalVersion ?? "assente")
                 d3dmetal(engine)
             } else {
-                LabeledContent("Componenti Windows") { StatusBadge(text: "Mancanti", color: .orange) }
+                LabeledContent("Componenti Windows") { StatusBadge(text: String(localized: "Mancanti"), color: .orange) }
                 if engines.sources.isEmpty {
                     Text("Non trovo sul Mac i componenti da importare.")
                         .font(.callout).foregroundStyle(.secondary)
@@ -70,8 +70,8 @@ struct ComponentsSection: View {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [UTType(filenameExtension: "dmg")].compactMap { $0 }
         panel.directoryURL = Paths.home.appending(path: "Downloads")
-        panel.message = "Scegli il DMG di Game Porting Toolkit scaricato da Apple."
-        panel.prompt = "Aggiorna"
+        panel.message = String(localized: "Scegli il DMG di Game Porting Toolkit scaricato da Apple.")
+        panel.prompt = String(localized: "Aggiorna")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         engines.updateD3DMetal(engine, from: url)
     }

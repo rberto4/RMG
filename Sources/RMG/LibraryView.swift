@@ -6,10 +6,15 @@ struct LibraryView: View {
     @Environment(BottleStore.self) private var bottles
     @Environment(AppSettings.self) private var settings
     @Environment(EngineStore.self) private var engines
+    @Environment(WineRunner.self) private var runner
     @ViewState private var path: [UUID] = []
     @ViewState private var query = ""
     @ViewState private var bottleFilter: UUID?
     @ViewState private var showAdd = false
+    /// Selezione fatta con il controller.
+    @ViewState private var focus: LibraryFocus?
+    @ViewState private var gridWidth: CGFloat = 900
+    @ViewState private var playError: String?
 
     private var filtered: [Game] {
         library.games
@@ -42,18 +47,21 @@ struct LibraryView: View {
                         }
                     }
                 } else {
+                    ScrollViewReader { proxy in
                     ScrollView {
                         VStack(alignment: .leading, spacing: 36) {
                             if browsing, let hero = library.lastPlayed {
-                                HeroView(game: hero) { path = [hero.id] }
+                                HeroView(game: hero, focused: focus == .heroPlay ? 0 : focus == .heroInfo ? 1 : nil) { path = [hero.id] }
+                                    .id(LibraryFocus.heroPlay)
                             }
                             if browsing, recent.count > 1 {
                                 VStack(alignment: .leading, spacing: 14) {
-                                    SectionHeader(title: "Continua a giocare").padding(.horizontal, 28)
+                                    SectionHeader(title: String(localized: "Continua a giocare")).padding(.horizontal, 28)
                                     ScrollView(.horizontal) {
                                         LazyHStack(spacing: 18) {
                                             ForEach(recent) { game in
-                                                WideGameCard(game: game) { path = [game.id] }
+                                                WideGameCard(game: game, focused: focus == .recent(game.id)) { path = [game.id] }
+                                                    .id(LibraryFocus.recent(game.id))
                                             }
                                         }
                                         .padding(.horizontal, 28)
@@ -63,29 +71,43 @@ struct LibraryView: View {
                                 }
                             }
                             VStack(alignment: .leading, spacing: 16) {
-                                SectionHeader(title: browsing ? "Tutti i giochi" : "Risultati", detail: "\(filtered.count)")
+                                SectionHeader(title: browsing ? String(localized: "Tutti i giochi") : String(localized: "Risultati"), detail: "\(filtered.count)")
                                 if filtered.isEmpty {
                                     ContentUnavailableView.search(text: query).frame(maxWidth: .infinity)
                                 }
                                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 168, maximum: 220), spacing: 24)], spacing: 30) {
                                     ForEach(filtered) { game in
-                                        GameCard(game: game) { path = [game.id] }
+                                        GameCard(game: game, focused: focus == .grid(game.id)) { path = [game.id] }
+                                            .id(LibraryFocus.grid(game.id))
                                     }
                                 }
+                                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { gridWidth = $0 }
                             }
                             .padding(.horizontal, 28)
                             .padding(.top, browsing && library.lastPlayed != nil ? 0 : 12)
                         }
-                        .padding(.bottom, 36)
+                        .padding(.bottom, 90) // spazio per la legenda del controller
+                    }
+                    .onChange(of: focus) { _, new in
+                        guard let new else { return }
+                        withAnimation(.smooth(duration: 0.3)) {
+                            proxy.scrollTo(new, anchor: new == .heroPlay || new == .heroInfo ? .top : .center)
+                        }
+                    }
                     }
                     // Con l'hero, l'immagine passa sotto la barra degli strumenti.
                     .ignoresSafeArea(edges: browsing && library.lastPlayed != nil ? .top : [])
                     .scrollEdgeEffectHidden(browsing && library.lastPlayed != nil, for: .top)
                 }
             }
+            .overlay(alignment: .top) { ImportedBanner() }
             .rmgBackground()
             .navigationTitle("Libreria")
             .navigationDestination(for: UUID.self) { GameDetailView(gameID: $0) }
+            .padControls(hints: padHints, handle: pad)
+            .alert("Impossibile avviare", isPresented: .constant(playError != nil)) {
+                Button("OK") { playError = nil }
+            } message: { Text(playError ?? "") }
             .searchable(text: $query, placement: .toolbar, prompt: "Cerca un gioco")
             .toolbar {
                 ToolbarSpacer(.flexible)
@@ -108,10 +130,108 @@ struct LibraryView: View {
     }
 }
 
+// MARK: - Controller
+
+/// Cosa è selezionato con il controller nella libreria.
+enum LibraryFocus: Hashable {
+    case heroPlay, heroInfo
+    case recent(UUID)
+    case grid(UUID)
+}
+
+extension LibraryView {
+    /// Le righe navigabili, dall'alto: hero, «Continua a giocare», griglia (divisa per colonne).
+    private var padRows: [[LibraryFocus]] {
+        var rows: [[LibraryFocus]] = []
+        if browsing, library.lastPlayed != nil { rows.append([.heroPlay, .heroInfo]) }
+        if browsing, recent.count > 1 { rows.append(recent.map { .recent($0.id) }) }
+        // Stesso calcolo di LazyVGrid con colonne adattive (minimo 168, spaziatura 24).
+        let columns = max(1, Int((gridWidth + 24) / (168 + 24)))
+        let grid = filtered.map { LibraryFocus.grid($0.id) }
+        rows += stride(from: 0, to: grid.count, by: columns).map { Array(grid[$0 ..< min($0 + columns, grid.count)]) }
+        return rows
+    }
+
+    private func game(at f: LibraryFocus?) -> Game? {
+        switch f {
+        case .heroPlay, .heroInfo: library.lastPlayed
+        case .recent(let id), .grid(let id): library.game(id)
+        case nil: nil
+        }
+    }
+
+    var padHints: [PadHint] {
+        var h: [PadHint] = []
+        let g = game(at: focus)
+        if focus == .heroInfo {
+            h.append(PadHint(.a, String(localized: "Dettagli")))
+        } else if let g, runner.runningGame(g.id) == nil {
+            h.append(PadHint(.a, String(localized: "Gioca")))
+        }
+        if g != nil, focus != .heroInfo { h.append(PadHint(.y, String(localized: "Dettagli"))) }
+        if bottles.bottles.count > 1 {
+            h.append(PadHint(.x, String(localized: "Container: \(bottles.bottle(bottleFilter)?.name ?? "tutti")")))
+        }
+        if !browsing { h.append(PadHint(.b, String(localized: "Tutti i giochi"))) }
+        return h
+    }
+
+    func pad(_ c: PadCommand) -> Bool {
+        let rows = padRows
+        guard !rows.isEmpty else { return false }
+        // Prima mossa (o selezione sparita): parto dal primo elemento.
+        guard let current = focus, let r = rows.firstIndex(where: { $0.contains(current) }),
+              let col = rows[r].firstIndex(of: current) else {
+            if [.press(.menu), .press(.lb), .press(.rb), .press(.b)].contains(c) { return false }
+            focus = rows[0][0]
+            return true
+        }
+        switch c {
+        case .up, .down:
+            let nr = r + (c == .up ? -1 : 1)
+            guard rows.indices.contains(nr) else { return true }
+            focus = rows[nr][min(col, rows[nr].count - 1)]
+        case .left, .right:
+            let nc = col + (c == .left ? -1 : 1)
+            if rows[r].indices.contains(nc) { focus = rows[r][nc] }
+        case .press(.a):
+            if current == .heroInfo, let g = game(at: current) { path = [g.id] }
+            else if let g = game(at: current) { play(g) }
+        case .press(.y):
+            if let g = game(at: current) { path = [g.id] }
+        case .press(.x):
+            guard bottles.bottles.count > 1 else { return true }
+            let options: [UUID?] = [nil] + bottles.bottles.map(\.id)
+            let i = options.firstIndex(of: bottleFilter) ?? 0
+            bottleFilter = options[(i + 1) % options.count]
+            focus = nil
+            DispatchQueue.main.async { focus = padRows.first?.first }
+        case .press(.b):
+            guard !browsing else { return false }
+            query = ""
+            bottleFilter = nil
+            focus = nil
+        case .press(.lb), .press(.rb), .press(.menu):
+            return false
+        }
+        return true
+    }
+
+    private func play(_ game: Game) {
+        guard runner.runningGame(game.id) == nil else { return }
+        Task {
+            do { try await PlayButton.start(game, bottles: bottles, engines: engines, settings: settings, runner: runner) }
+            catch { playError = error.localizedDescription }
+        }
+    }
+}
+
 // MARK: - Hero (ultimo gioco giocato)
 
 struct HeroView: View {
     let game: Game
+    /// Pulsante selezionato con il controller: 0 Gioca, 1 Dettagli.
+    var focused: Int?
     let open: () -> Void
     @Environment(LibraryStore.self) private var library
     @Environment(AppSettings.self) private var settings
@@ -149,9 +269,11 @@ struct HeroView: View {
                     .font(.callout.weight(.medium)).foregroundStyle(.white.opacity(0.8))
                 HStack(spacing: 10) {
                     PlayButton(game: game, large: true)
+                        .padFocus(focused == 0, cornerRadius: 20)
                     Button("Dettagli", systemImage: "info.circle", action: open)
                         .buttonStyle(.soft)
                         .controlSize(.extraLarge)
+                        .padFocus(focused == 1, cornerRadius: 20)
                 }
                 .padding(.top, 6)
             }
@@ -166,6 +288,7 @@ struct HeroView: View {
 
 struct WideGameCard: View {
     let game: Game
+    var focused = false
     let open: () -> Void
     @Environment(LibraryStore.self) private var library
     @Environment(AppSettings.self) private var settings
@@ -183,7 +306,7 @@ struct WideGameCard: View {
                 .overlay(alignment: .bottomLeading) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(game.name).font(.headline).lineLimit(1)
-                        Text(runner.runningGame(game.id) != nil ? "In gioco" : game.playSeconds.playTimeText)
+                        Text(runner.runningGame(game.id) != nil ? String(localized: "In gioco") : game.playSeconds.playTimeText)
                             .font(.caption.weight(.medium)).opacity(0.8)
                     }
                     .foregroundStyle(.white)
@@ -196,6 +319,7 @@ struct WideGameCard: View {
                 .shadow(color: .black.opacity(hover ? 0.45 : 0.25), radius: hover ? 18 : 8, y: hover ? 10 : 4)
                 .scaleEffect(hover ? 1.03 : 1)
                 .animation(.spring(duration: 0.3), value: hover)
+                .padFocus(focused, cornerRadius: 18)
         }
         .buttonStyle(.plain)
         .onHover { hover = $0 }
@@ -207,6 +331,7 @@ struct WideGameCard: View {
 
 struct GameCard: View {
     let game: Game
+    var focused = false
     let open: () -> Void
     @Environment(LibraryStore.self) private var library
     @Environment(BottleStore.self) private var bottles
@@ -223,9 +348,9 @@ struct GameCard: View {
                 CoverView(game: game, dimmed: !available)
                     .overlay(alignment: .topTrailing) {
                         if running {
-                            StatusBadge(text: "In gioco", color: .green).padding(8)
+                            StatusBadge(text: String(localized: "In gioco"), color: .green).padding(8)
                         } else if !available {
-                            StatusBadge(text: "Disco non collegato", color: .orange).padding(8)
+                            StatusBadge(text: String(localized: "Disco non collegato"), color: .orange).padding(8)
                         }
                     }
                     .glassRim(cornerRadius: 16)
@@ -234,6 +359,7 @@ struct GameCard: View {
                     .rotation3DEffect(.degrees(tilt.y), axis: (x: 1, y: 0, z: 0))
                     .scaleEffect(hover == nil ? 1 : 1.04)
                     .animation(.spring(duration: 0.35), value: hover)
+                    .padFocus(focused)
             }
             .buttonStyle(.plain)
             .onContinuousHover { phase in
@@ -299,10 +425,10 @@ struct PlayButton: View {
                 .tint(.red)
             } else {
                 Button(starting ? "Avvio…" : "Gioca", systemImage: "play.fill") {
-                    guard let bottle, let engine else { return }
                     starting = true
                     Task {
-                        do { try await runner.play(game, in: bottle, engine: engine) } catch { self.error = error.localizedDescription }
+                        do { try await Self.start(game, bottles: bottles, engines: engines, settings: settings, runner: runner) }
+                        catch { self.error = error.localizedDescription }
                         starting = false
                     }
                 }
@@ -314,5 +440,48 @@ struct PlayButton: View {
         .alert("Impossibile avviare", isPresented: .constant(error != nil)) {
             Button("OK") { error = nil }
         } message: { Text(error ?? "") }
+    }
+
+    /// Avvia il gioco (anche dal controller). Gli errori sono già scritti per l'utente.
+    static func start(_ game: Game, bottles: BottleStore, engines: EngineStore, settings: AppSettings,
+                      runner: WineRunner) async throws {
+        guard settings.libraryRoot != nil else { throw RMGError.message(String(localized: "Collega il disco della Libreria RMG per giocare.")) }
+        guard let bottle = bottles.bottle(game.bottleID), bottles.isAvailable(bottle) else {
+            throw RMGError.message(String(localized: "Il container «\(game.bottleName)» non è disponibile: collega il suo disco."))
+        }
+        guard let engine = engines.engine(bottle.file.engine ?? settings.defaultEngine) else {
+            throw RMGError.message(String(localized: "Servono i componenti Windows: preparali in Impostazioni → Avanzate."))
+        }
+        try await runner.play(game, in: bottle, engine: engine)
+    }
+}
+
+/// Avviso dei giochi appena aggiunti da soli alla libreria (vedi `LibraryStore.importInstalled`). Sparisce dopo qualche secondo.
+private struct ImportedBanner: View {
+    @Environment(LibraryStore.self) private var library
+
+    var body: some View {
+        let names = library.justImported.compactMap { library.game($0)?.name }
+        if !names.isEmpty {
+            HStack(spacing: 10) {
+                Image(systemName: "sparkles").foregroundStyle(.tint)
+                Text(names.count == 1 ? "Aggiunto da Steam: \(names[0])" : "Aggiunti da Steam: \(names.formatted(.list(type: .and)))")
+                    .lineLimit(2)
+                Button("Chiudi", systemImage: "xmark") { library.justImported = [] }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+            }
+            .font(.callout.weight(.medium))
+            .padding(.horizontal, 18)
+            .padding(.vertical, 10)
+            .glassEffect(.regular, in: .capsule)
+            .padding(.top, 12)
+            .transition(.move(edge: .top).combined(with: .opacity))
+            .task(id: library.justImported) {
+                try? await Task.sleep(for: .seconds(12))
+                withAnimation(.smooth) { library.justImported = [] }
+            }
+        }
     }
 }

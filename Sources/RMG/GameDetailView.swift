@@ -16,13 +16,45 @@ struct GameDetailView: View {
     @ViewState private var logToShow: LogRef?
     @ViewState private var slowDisk: String?
     @ViewState private var antiCheat: Compatibility.AntiCheat?
+    @ViewState private var playError: String?
 
     var body: some View {
         if let game = library.game(gameID) {
             content(game)
+                .padControls(hints: padHints(game)) { padCommand($0, game) }
+                .alert("Impossibile avviare", isPresented: .constant(playError != nil)) {
+                    Button("OK") { playError = nil }
+                } message: { Text(playError ?? "") }
         } else {
             ContentUnavailableView("Gioco non trovato", systemImage: "gamecontroller")
         }
+    }
+
+    // MARK: Controller
+
+    private func padHints(_ game: Game) -> [PadHint] {
+        var h: [PadHint] = []
+        if runner.runningGame(game.id) == nil { h.append(PadHint(.a, String(localized: "Gioca"))) }
+        h.append(PadHint(.b, String(localized: "Indietro")))
+        return h
+    }
+
+    private func padCommand(_ c: PadCommand, _ game: Game) -> Bool {
+        switch c {
+        case .press(.a):
+            guard runner.runningGame(game.id) == nil else { return true }
+            Task {
+                do { try await PlayButton.start(game, bottles: bottles, engines: engines, settings: settings, runner: runner) }
+                catch { playError = error.localizedDescription }
+            }
+        case .press(.b):
+            dismiss()
+        case .press(.menu), .press(.lb), .press(.rb):
+            return false
+        default:
+            break
+        }
+        return true
     }
 
     private func content(_ game: Game) -> some View {
@@ -101,11 +133,11 @@ struct GameDetailView: View {
 
                 VStack(alignment: .leading, spacing: 28) {
                 if settings.libraryRoot == nil {
-                    banner("externaldrive.badge.xmark", "Disco non collegato: collega l'SSD della Libreria RMG per giocare.", .orange)
+                    banner("externaldrive.badge.xmark", String(localized: "Disco non collegato: collega l'SSD della Libreria RMG per giocare."), .orange)
                 } else if bottle == nil {
-                    banner("shippingbox", "Il container «\(game.bottleName)» non esiste più.", .orange)
+                    banner("shippingbox", String(localized: "Il container «\(game.bottleName)» non esiste più."), .orange)
                 } else if let bottle, !bottles.isAvailable(bottle) {
-                    banner("externaldrive.badge.xmark", "Il container «\(bottle.name)» è su «\(settings.place(of: bottle)?.title ?? "un altro disco")»: collegalo per giocare.", .orange)
+                    banner("externaldrive.badge.xmark", String(localized: "Il container «\(bottle.name)» è su «\(settings.place(of: bottle)?.title ?? "un altro disco")»: collegalo per giocare."), .orange)
                 }
                 if let slowDisk {
                     banner("tortoise", slowDisk, .yellow) {
@@ -115,7 +147,8 @@ struct GameDetailView: View {
                 }
                 if let message { banner("info.circle", message, .secondary) { self.message = nil } }
                 if let antiCheat {
-                    banner(antiCheat.kernel ? "hand.raised.fill" : "exclamationmark.shield", antiCheat.message, antiCheat.kernel ? .red : .orange)
+                    banner(antiCheat.kernel ? "hand.raised.fill" : antiCheat.skipped ? "wifi.slash" : "exclamationmark.shield", antiCheat.message,
+                           antiCheat.kernel ? .red : antiCheat.skipped ? .secondary : .orange)
                 }
                 diagnosis(game)
 
@@ -151,7 +184,16 @@ struct GameDetailView: View {
         .floatingTabBar()
         .task(id: bottle?.folder) { slowDisk = slowDiskWarning(game) }
         .task(id: game.exe) {
-            antiCheat = bottle.flatMap { b in Compatibility.antiCheat(inFolder: b.driveC.appending(path: game.exe).deletingLastPathComponent()) }
+            antiCheat = bottle.flatMap { b in
+                let exe = b.driveC.appending(path: game.exe)
+                guard let steam = SteamGames.launch(for: exe, in: b) else {
+                    return Compatibility.antiCheat(inFolder: exe.deletingLastPathComponent())
+                }
+                // Giochi di Steam: l'anti-cheat sta nella cartella del gioco, non per forza accanto all'eseguibile scelto.
+                var ac = Compatibility.antiCheat(inFolder: steam.installDir)
+                if ac?.kernel == false, SteamGames.unprotectedGame(for: exe, launch: steam) != nil { ac?.skipped = true }
+                return ac
+            }
         }
         .sheet(item: $logToShow) { LogView(url: $0.url) }
         .alert("Rimuovere «\(game.name)» dalla libreria?", isPresented: $confirmRemove) {
@@ -213,7 +255,7 @@ struct GameDetailView: View {
                             custom.renderer = r
                             g.settings = custom
                             library.update(g, settings: settings)
-                            message = "Ora «\(game.name)» usa \(r.title) (impostazioni personalizzate). Premi Gioca per riprovare."
+                            message = String(localized: "Ora «\(game.name)» usa \(r.title) (impostazioni personalizzate). Premi Gioca per riprovare.")
                         }
                         .buttonStyle(.glassProminent)
                     }
@@ -227,7 +269,7 @@ struct GameDetailView: View {
 
     private func gameSettings(_ game: Game, bottle: Bottle?, engine: Engine?) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionLabel(title: "Impostazioni del gioco")
+            SectionLabel(title: String(localized: "Impostazioni del gioco"))
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 12) {
                     Text("Nome")
@@ -296,7 +338,7 @@ struct GameDetailView: View {
     private func pickArt(_ game: Game, _ kind: LibraryStore.ArtKind) {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.image]
-        panel.message = kind == .cover ? "Scegli la copertina (verticale, 2:3)" : "Scegli lo sfondo (orizzontale)"
+        panel.message = kind == .cover ? String(localized: "Scegli la copertina (verticale, 2:3)") : String(localized: "Scegli lo sfondo (orizzontale)")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         library.setArt(fromFile: url, kind: kind, for: game.id, settings: settings)
     }
@@ -309,7 +351,7 @@ struct GameDetailView: View {
                 let art = try await SteamGridDB.fetch(name: game.name, key: key)
                 if let c = art.cover { library.setArt(c, ext: "png", kind: .cover, for: game.id, settings: settings) }
                 if let h = art.hero { library.setArt(h, ext: "png", kind: .hero, for: game.id, settings: settings) }
-                if art.cover == nil && art.hero == nil { message = "SteamGridDB non ha immagini per «\(game.name)»." }
+                if art.cover == nil && art.hero == nil { message = String(localized: "SteamGridDB non ha immagini per «\(game.name)».") }
             } catch {
                 message = error.localizedDescription
             }
@@ -328,6 +370,6 @@ struct GameDetailView: View {
               let uuid = vol.uuid, !(settings.file.slowDiskWarned ?? []).contains(uuid),
               let speed = VolumeInfo.usbLinkSpeed(of: root), speed < 5_000_000_000 else { return nil }
         let mbps = speed >= 1_000_000_000 ? "\(speed / 1_000_000_000) Gb/s" : "\(speed / 1_000_000) Mb/s"
-        return "Il disco «\(vol.name)» è collegato a \(mbps): i caricamenti saranno più lenti. Per giocare meglio usa una porta USB 3.1 o Thunderbolt."
+        return String(localized: "Il disco «\(vol.name)» è collegato a \(mbps): i caricamenti saranno più lenti. Per giocare meglio usa una porta USB 3.1 o Thunderbolt.")
     }
 }

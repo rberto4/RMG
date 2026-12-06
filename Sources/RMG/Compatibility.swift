@@ -31,7 +31,7 @@ nonisolated enum Compatibility {
         if s.renderer == .d3dmetal {
             s.renderer = installRenderer
             s.metalFX = false
-            note = "Installazione con \(s.renderer.title): molti installer usano Direct3D 10, che D3DMetal non supporta. Finita l'installazione il container torna a D3DMetal."
+            note = String(localized: "Installazione con \(s.renderer.title): molti installer usano Direct3D 10, che D3DMetal non supporta. Finita l'installazione il container torna a D3DMetal.")
         }
         return RunPlan(settings: s, isInstaller: true, note: note)
     }
@@ -44,11 +44,16 @@ nonisolated enum Compatibility {
         var markers: [String]   // nomi di file o cartelle, minuscoli
         /// A livello kernel: non può funzionare su Mac. Gli altri bloccano di solito solo l'online.
         var kernel: Bool
+        /// Gioco di Steam che RMG avvia senza l'anti-cheat (vedi `SteamGames.unprotectedGame`).
+        var skipped = false
 
         var message: String {
-            kernel
-                ? "Contiene \(name), un anti-cheat a livello kernel: il gioco non può funzionare su Mac."
-                : "Contiene \(name): l'online di solito è bloccato, il gioco in single player funziona se l'anti-cheat si può disattivare (vedi la Guida)."
+            if skipped {
+                return String(localized: "Contiene \(name), che su Mac non funziona: RMG prova ad avviare il gioco senza (solo offline). Alcuni giochi però lo pretendono e, invece di partire, riaprono l'anti-cheat con un errore.")
+            }
+            return kernel
+                ? String(localized: "Contiene \(name), un anti-cheat a livello kernel: il gioco non può funzionare su Mac.")
+                : String(localized: "Contiene \(name): l'online di solito è bloccato, il gioco in single player funziona se l'anti-cheat si può disattivare (vedi la Guida).")
         }
     }
 

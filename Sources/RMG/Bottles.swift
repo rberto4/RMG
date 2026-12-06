@@ -5,10 +5,10 @@ nonisolated enum WindowsVersion: String, Codable, CaseIterable, Identifiable, Se
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .win11: "Windows 11"
-        case .win10: "Windows 10"
-        case .win81: "Windows 8.1"
-        case .win7: "Windows 7"
+        case .win11: String(localized: "Windows 11")
+        case .win10: String(localized: "Windows 10")
+        case .win81: String(localized: "Windows 8.1")
+        case .win7: String(localized: "Windows 7")
         }
     }
 }
@@ -172,21 +172,21 @@ final class BottleStore {
 
         createTask = Task {
             do {
-                createStep = "Preparo la cartella…"
+                createStep = String(localized: "Preparo la cartella…")
                 try FileManager.default.createDirectory(at: bottle.prefix, withIntermediateDirectories: true)
                 save(bottle)
 
-                createStep = "Preparo Windows… può volerci un minuto"
+                createStep = String(localized: "Preparo Windows… può volerci un minuto")
                 try await runner.runAndWait(["wineboot", "--init"], in: bottle, engine: engine, logName: "wineboot", neutral: true)
 
-                createStep = "Imposto \(windows.title)…"
+                createStep = String(localized: "Imposto \(windows.title)…")
                 try await runner.runAndWait(["winecfg", "-v", windows.rawValue], in: bottle, engine: engine, logName: "winecfg", neutral: true)
 
-                createStep = "Sistemo le cartelle utente…"
+                createStep = String(localized: "Sistemo le cartelle utente…")
                 Self.detachUserFolders(bottle)
 
                 guard bottle.isInitialized else {
-                    throw RMGError.message("Windows non è stato preparato correttamente. Guarda il log in \(bottle.logsDir.path).")
+                    throw RMGError.message(String(localized: "Windows non è stato preparato correttamente. Guarda il log in \(bottle.logsDir.path)."))
                 }
                 reload(settings)
                 completion(self.bottle(bottle.id))
@@ -234,7 +234,7 @@ final class BottleStore {
         let name = "\(bottle.name) copia"
         let dest = uniqueFolder(for: name, in: dir)
         let status = try await Shell.run(URL(filePath: "/usr/bin/ditto"), [bottle.folder.path, dest.path])
-        guard status == 0 else { throw RMGError.message("Copia non riuscita (codice \(status)).") }
+        guard status == 0 else { throw RMGError.message(String(localized: "Copia non riuscita (codice \(status)).")) }
         var copy = Bottle(file: bottle.file, folder: dest)
         copy.file.id = UUID()
         copy.file.name = name

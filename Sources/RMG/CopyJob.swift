@@ -38,7 +38,7 @@ final class CopyJob {
         let f = DateComponentsFormatter()
         f.allowedUnits = left > 3600 ? [.hour, .minute] : [.minute, .second]
         f.unitsStyle = .short
-        return "circa \(f.string(from: left) ?? "?") · \(Paths.bytes(Int64(rate)))/s"
+        return String(localized: "circa \(f.string(from: left) ?? "?") · \(Paths.bytes(Int64(rate)))/s")
     }
 
     static func sameVolume(_ a: URL, _ b: URL) -> Bool {
@@ -64,14 +64,14 @@ final class CopyJob {
         if Paths.exists(destination) {
             let items = (try? fm.contentsOfDirectory(atPath: destination.path).filter { $0 != ".DS_Store" }) ?? ["?"]
             guard items.isEmpty else {
-                state = .failed("«\(destination.lastPathComponent)» esiste già nella destinazione e non è vuota.")
+                state = .failed(String(localized: "«\(destination.lastPathComponent)» esiste già nella destinazione e non è vuota."))
                 return false
             }
             createdDestination = false
             if move { try? fm.removeItem(at: destination.appending(path: ".DS_Store")); rmdir(destination.path) } // rmdir: solo se vuota
         }
         if destination.standardizedFileURL.path.hasPrefix(source.standardizedFileURL.path + "/") {
-            state = .failed("La destinazione è dentro la cartella da copiare.")
+            state = .failed(String(localized: "La destinazione è dentro la cartella da copiare."))
             return false
         }
         Paths.ensure(destination.deletingLastPathComponent())
@@ -92,7 +92,7 @@ final class CopyJob {
         totalBytes = sourceStats.bytes
         let free = VolumeInfo.of(destination.deletingLastPathComponent())?.freeBytes ?? 0
         if free < totalBytes + 1_000_000_000 {
-            state = .failed("Spazio insufficiente: servono \(Paths.bytes(totalBytes)), liberi \(Paths.bytes(free)).")
+            state = .failed(String(localized: "Spazio insufficiente: servono \(Paths.bytes(totalBytes)), liberi \(Paths.bytes(free))."))
             return false
         }
 
@@ -122,18 +122,18 @@ final class CopyJob {
                     try? fm.removeItem(at: item)
                 }
             }
-            state = .failed("Copia annullata.")
+            state = .failed(String(localized: "Copia annullata."))
             return false
         }
         guard status == 0 else {
-            state = .failed("Copia non riuscita (ditto, codice \(status)). La copia parziale è in \(destination.path).")
+            state = .failed(String(localized: "Copia non riuscita (ditto, codice \(status)). La copia parziale è in \(destination.path)."))
             return false
         }
 
         state = .verifying
         let destStats = await Self.measure(destination)
         guard destStats.files == sourceStats.files, destStats.bytes == sourceStats.bytes else {
-            state = .failed("Verifica fallita: \(destStats.files)/\(sourceStats.files) file, \(Paths.bytes(destStats.bytes)) su \(Paths.bytes(sourceStats.bytes)). L'originale non è stato toccato.")
+            state = .failed(String(localized: "Verifica fallita: \(destStats.files)/\(sourceStats.files) file, \(Paths.bytes(destStats.bytes)) su \(Paths.bytes(sourceStats.bytes)). L'originale non è stato toccato."))
             return false
         }
         copiedBytes = totalBytes

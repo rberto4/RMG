@@ -9,6 +9,11 @@ struct BottlesView: View {
     @Environment(WineRunner.self) private var runner
     @ViewState private var path: [UUID] = []
     @ViewState private var newContainer: NewContainerRequest?
+    /// Selezione fatta con il controller.
+    @ViewState private var focus: ContainerFocus?
+    @ViewState private var myWidth: CGFloat = 800
+    @ViewState private var guidedWidth: CGFloat = 800
+    @ViewState private var padError: String?
 
     private var canCreate: Bool { !engines.engines.isEmpty && settings.containerPlaces.contains(where: \.isAvailable) }
 
@@ -19,18 +24,29 @@ struct BottlesView: View {
                     ContentUnavailableView("Disco non collegato", systemImage: "externaldrive.badge.xmark",
                                            description: Text("Collega il disco con la Libreria RMG: i container tornano disponibili da soli."))
                 } else {
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 36) {
-                            if bottles.bottles.isEmpty { emptyIntro } else { myContainers }
-                            guided
+                    ScrollViewReader { proxy in
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 36) {
+                                if bottles.bottles.isEmpty { emptyIntro } else { myContainers }
+                                guided
+                            }
+                            .padding(28)
+                            .padding(.bottom, 60) // spazio per la legenda del controller
                         }
-                        .padding(28)
+                        .onChange(of: focus) { _, new in
+                            guard let new else { return }
+                            withAnimation(.smooth(duration: 0.3)) { proxy.scrollTo(new, anchor: .center) }
+                        }
                     }
                 }
             }
             .rmgBackground()
-            .navigationTitle("Container")
+            .navigationTitle(Text(LocalizedStringResource("sezione.container", defaultValue: "Container")))
             .navigationDestination(for: UUID.self) { id in BottleDetailView(bottleID: id) }
+            .padControls(hints: padHints, handle: pad)
+            .alert("Errore", isPresented: .constant(padError != nil)) {
+                Button("OK") { padError = nil }
+            } message: { Text(padError ?? "") }
             .toolbar {
                 ToolbarSpacer(.flexible)
                 ToolbarItem(placement: .primaryAction) {
@@ -46,13 +62,16 @@ struct BottlesView: View {
 
     private var myContainers: some View {
         VStack(alignment: .leading, spacing: 16) {
-            SectionHeader(title: "I tuoi container", detail: "\(bottles.bottles.count)")
+            SectionHeader(title: String(localized: "I tuoi container"), detail: "\(bottles.bottles.count)")
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 260, maximum: 380), spacing: 18)], spacing: 18) {
                 ForEach(bottles.bottles) { bottle in
                     NavigationLink(value: bottle.id) { BottleRow(bottle: bottle) }
                         .buttonStyle(.plain)
+                        .padFocus(focus == .bottle(bottle.id), cornerRadius: 22)
+                        .id(ContainerFocus.bottle(bottle.id))
                 }
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { myWidth = $0 }
         }
     }
 
@@ -77,7 +96,7 @@ struct BottlesView: View {
     private var guided: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
-                SectionHeader(title: "Configurazione guidata")
+                SectionHeader(title: String(localized: "Configurazione guidata"))
                 Text("Scegli un launcher: creo il container, scarico il setup dal sito ufficiale e lo installo con le impostazioni giuste. Poi «Avvia» lo apre direttamente.")
                     .font(.callout).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -88,10 +107,92 @@ struct BottlesView: View {
                                  installedIn: bottles.bottles.first { $0.launcher?.launcher.id == launcher.id }) {
                         newContainer = NewContainerRequest(launcher: launcher)
                     }
+                    .padFocus(focus == .launcher(launcher.id), cornerRadius: 20)
+                    .id(ContainerFocus.launcher(launcher.id))
                 }
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { guidedWidth = $0 }
             .disabled(!canCreate)
         }
+    }
+}
+
+// MARK: - Controller
+
+/// Cosa è selezionato con il controller nella pagina Container.
+enum ContainerFocus: Hashable {
+    case bottle(UUID)
+    case launcher(String)
+}
+
+extension BottlesView {
+    /// Righe navigabili: i container (griglia adattiva da 260, spaziatura 18), poi i launcher (230, spaziatura 14).
+    private var padRows: [[ContainerFocus]] {
+        func chunk(_ items: [ContainerFocus], width: CGFloat, min: CGFloat, spacing: CGFloat) -> [[ContainerFocus]] {
+            let n = max(1, Int((width + spacing) / (min + spacing)))
+            return stride(from: 0, to: items.count, by: n).map { Array(items[$0 ..< Swift.min($0 + n, items.count)]) }
+        }
+        var rows = chunk(bottles.bottles.map { .bottle($0.id) }, width: myWidth, min: 260, spacing: 18)
+        if canCreate { rows += chunk(Launchers.all.map { .launcher($0.id) }, width: guidedWidth, min: 230, spacing: 14) }
+        return rows
+    }
+
+    /// Il launcher che «Avvia» può aprire subito (installato, container raggiungibile e spento).
+    private func startable(_ b: Bottle) -> InstalledLauncher? {
+        guard let l = b.launcher, bottles.isAvailable(b), !runner.isActive(b), engines.engine(b.file.engine) != nil else { return nil }
+        return l
+    }
+
+    var padHints: [PadHint] {
+        switch focus {
+        case .bottle(let id):
+            guard let b = bottles.bottle(id) else { return [] }
+            if let l = startable(b) { return [PadHint(.a, String(localized: "Avvia \(l.launcher.name)")), PadHint(.y, String(localized: "Apri"))] }
+            return [PadHint(.a, String(localized: "Apri"))]
+        case .launcher(let id):
+            return [PadHint(.a, Launchers.launcher(id).map { String(localized: "Installa \($0.name)") } ?? String(localized: "Installa"))]
+        case nil:
+            return []
+        }
+    }
+
+    func pad(_ c: PadCommand) -> Bool {
+        let rows = padRows
+        guard !rows.isEmpty else { return false }
+        guard let current = focus, let r = rows.firstIndex(where: { $0.contains(current) }),
+              let col = rows[r].firstIndex(of: current) else {
+            if [.press(.menu), .press(.lb), .press(.rb), .press(.b)].contains(c) { return false }
+            focus = rows[0][0]
+            return true
+        }
+        switch c {
+        case .up, .down:
+            let nr = r + (c == .up ? -1 : 1)
+            if rows.indices.contains(nr) { focus = rows[nr][min(col, rows[nr].count - 1)] }
+        case .left, .right:
+            let nc = col + (c == .left ? -1 : 1)
+            if rows[r].indices.contains(nc) { focus = rows[r][nc] }
+        case .press(.a):
+            switch current {
+            case .bottle(let id):
+                guard let b = bottles.bottle(id) else { return true }
+                if let l = startable(b), let engine = engines.engine(b.file.engine) {
+                    Task {
+                        do { try await runner.startLauncher(l, in: b, engine: engine) }
+                        catch { padError = error.localizedDescription }
+                    }
+                } else {
+                    path = [id]
+                }
+            case .launcher(let id):
+                if let l = Launchers.launcher(id) { newContainer = NewContainerRequest(launcher: l) }
+            }
+        case .press(.y):
+            if case .bottle(let id) = current { path = [id] }
+        default:
+            return false
+        }
+        return true
     }
 }
 
@@ -114,7 +215,7 @@ private struct LauncherCard: View {
                 LauncherIcon(launcher: launcher, size: 46)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(launcher.name).font(.headline)
-                    Text(installedIn.map { "Installato in «\($0.name)»" } ?? launcher.summary)
+                    Text(installedIn.map { String(localized: "Installato in «\($0.name)»") } ?? launcher.summary)
                         .font(.caption).foregroundStyle(.secondary)
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
@@ -167,9 +268,9 @@ struct BottleRow: View {
             }
             Spacer(minLength: 0)
             if runner.isActive(bottle) {
-                StatusBadge(text: "In esecuzione", color: .green)
+                StatusBadge(text: String(localized: "In esecuzione"), color: .green)
             } else if !bottles.isAvailable(bottle) {
-                StatusBadge(text: "Disco non collegato", color: .orange)
+                StatusBadge(text: String(localized: "Disco non collegato"), color: .orange)
             } else if let installed = bottle.launcher, let engine = engines.engine(bottle.file.engine) {
                 Button {
                     Task {
@@ -317,7 +418,7 @@ struct NewBottleSheet: View {
         return Button { select(launcher) } label: {
             VStack(spacing: 6) {
                 if let launcher { LauncherIcon(launcher: launcher, size: 34) } else { GlyphTile(systemImage: "shippingbox.fill", size: 34) }
-                Text(launcher?.name ?? "Vuoto").font(.caption.weight(.medium)).lineLimit(1)
+                Text(launcher?.name ?? String(localized: "Vuoto")).font(.caption.weight(.medium)).lineLimit(1)
             }
             .frame(maxWidth: .infinity, minHeight: 74)
             .background {
@@ -331,7 +432,7 @@ struct NewBottleSheet: View {
             .contentShape(.rect(cornerRadius: 14))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(launcher?.name ?? "Container vuoto")
+        .accessibilityLabel(launcher?.name ?? String(localized: "Container vuoto"))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
@@ -396,8 +497,8 @@ struct NewBottleSheet: View {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [UTType(filenameExtension: "exe")].compactMap { $0 }
         panel.directoryURL = bottle.driveC
-        panel.prompt = "Scegli"
-        panel.message = "Scegli il programma di \(kind?.name ?? "launcher") in «\(bottle.name)»."
+        panel.prompt = String(localized: "Scegli")
+        panel.message = String(localized: "Scegli il programma di \(kind?.name ?? "launcher") in «\(bottle.name)».")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         bottles.remember(url, in: bottle)
         finish(bottles.bottle(bottle.id))
@@ -425,6 +526,21 @@ struct BottleDetailView: View {
     @ViewState private var logFiles: [URL] = []
     @ViewState private var setupFiles: [URL] = []
     @ViewState private var installLauncher: Launcher?
+    /// Selezione fatta con il controller.
+    @ViewState private var focus: DetailFocus?
+    @ViewState private var toolsWidth: CGFloat = 700
+
+    /// Riquadri «Windows»: titolo, icona e strumento (`nil` = apri il disco C: nel Finder).
+    private static let tools: [(title: String, icon: String, name: String?)] = [
+        (String(localized: "Disco C:"), "internaldrive", nil),
+        (String(localized: "Prompt dei comandi"), "terminal", "cmd"),
+        (String(localized: "Gestione attività"), "chart.bar.doc.horizontal", "taskmgr"),
+        ("Configurazione", "slider.horizontal.3", "winecfg"),
+        ("Registro", "list.bullet.indent", "regedit"),
+        ("Controller", "gamecontroller", "joy.cpl"),
+    ]
+
+    enum DetailFocus: Hashable { case run, closeAll, tool(Int) }
 
     var body: some View {
         if let bottle = bottles.bottle(bottleID), !bottles.isAvailable(bottle) {
@@ -432,6 +548,7 @@ struct BottleDetailView: View {
                                    description: Text("«\(bottle.name)» è su «\(settings.place(of: bottle)?.title ?? "un altro disco")». Collegalo e il container torna disponibile da solo."))
         } else if let bottle = bottles.bottle(bottleID) {
             content(bottle)
+                .padControls(hints: padHints(bottle)) { padCommand($0, bottle) }
         } else {
             ContentUnavailableView("Container non trovato", systemImage: "shippingbox")
         }
@@ -492,7 +609,7 @@ struct BottleDetailView: View {
             Button("Reinstalla") {
                 if let setup = confirmReinstall, let engine {
                     Task {
-                        do { note = try await runner.reinstall(setup, in: bottle, engine: engine).note ?? "Setup avviato: segui l'installazione." }
+                        do { note = try await runner.reinstall(setup, in: bottle, engine: engine).note ?? String(localized: "Setup avviato: segui l'installazione.") }
                         catch { errorText = error.localizedDescription }
                     }
                 }
@@ -512,11 +629,11 @@ struct BottleDetailView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 10) {
                         Text(bottle.name).font(.largeTitle.weight(.bold)).lineLimit(1)
-                        if runner.isActive(bottle) { StatusBadge(text: "In esecuzione", color: .green) }
+                        if runner.isActive(bottle) { StatusBadge(text: String(localized: "In esecuzione"), color: .green) }
                     }
                     HStack(spacing: 6) {
                         InfoPill(icon: "macwindow", text: bottle.file.windows.title)
-                        InfoPill(icon: "chart.pie", text: size.map(Paths.bytes) ?? "calcolo…")
+                        InfoPill(icon: "chart.pie", text: size.map(Paths.bytes) ?? String(localized: "calcolo…"))
                         if let place {
                             InfoPill(icon: place.volume?.isInternal == false ? "externaldrive" : "laptopcomputer", text: place.title)
                         }
@@ -526,6 +643,7 @@ struct BottleDetailView: View {
             }
             HStack(spacing: 10) {
                 runMenu(bottle, engine: engine)
+                    .padFocus(focus == .run, cornerRadius: 16)
                 if runner.isActive(bottle) {
                     Button("Chiudi tutto", systemImage: "stop.fill", role: .destructive) {
                         guard let engine else { return }
@@ -533,6 +651,7 @@ struct BottleDetailView: View {
                     }
                     .buttonStyle(.soft)
                     .disabled(engine == nil)
+                    .padFocus(focus == .closeAll, cornerRadius: 16)
                 }
             }
             .controlSize(.large)
@@ -542,15 +661,16 @@ struct BottleDetailView: View {
     /// Strumenti di Windows: riquadri tutti uguali.
     private func windowsTools(_ bottle: Bottle, engine: Engine?) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionLabel(title: "Windows")
+            SectionLabel(title: String(localized: "Windows"))
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 128), spacing: 10)], spacing: 10) {
-                ActionTile(title: "Disco C:", icon: "internaldrive") { NSWorkspace.shared.open(bottle.driveC) }
-                tool("Prompt dei comandi", "terminal", "cmd", bottle, engine)
-                tool("Gestione attività", "chart.bar.doc.horizontal", "taskmgr", bottle, engine)
-                tool("Configurazione", "slider.horizontal.3", "winecfg", bottle, engine)
-                tool("Registro", "list.bullet.indent", "regedit", bottle, engine)
-                tool("Controller", "gamecontroller", "joy.cpl", bottle, engine)
+                ForEach(Self.tools.indices, id: \.self) { i in
+                    let t = Self.tools[i]
+                    ActionTile(title: t.title, icon: t.icon) { openTool(i, bottle, engine) }
+                        .disabled(t.name != nil && engine == nil)
+                        .padFocus(focus == .tool(i), cornerRadius: 14)
+                }
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { toolsWidth = $0 }
         }
     }
 
@@ -560,11 +680,11 @@ struct BottleDetailView: View {
         let others = settings.containerPlaces.filter { $0.isAvailable && !$0.contains(bottle.folder) }
         let busyHere = busy || runner.isActive(bottle)
         return VStack(alignment: .leading, spacing: 12) {
-            SectionLabel(title: "Container")
+            SectionLabel(title: String(localized: "Container"))
             VStack(spacing: 10) {
                 CardRow(icon: place?.volume?.isInternal == false ? "externaldrive" : "laptopcomputer",
-                        title: "Posizione",
-                        subtitle: "\(place?.title ?? "—") · \(size.map(Paths.bytes) ?? "calcolo…")") {
+                        title: String(localized: "Posizione"),
+                        subtitle: String(localized: "\(place?.title ?? "—") · \(size.map(Paths.bytes) ?? "calcolo…")")) {
                     HStack(spacing: 8) {
                         Button("Mostra nel Finder") { NSWorkspace.shared.activateFileViewerSelecting([bottle.folder]) }
                             .buttonStyle(.soft)
@@ -586,8 +706,8 @@ struct BottleDetailView: View {
                     }
                 }
                 Divider()
-                CardRow(icon: "plus.square.on.square", title: "Duplica",
-                        subtitle: "Crea una copia indipendente sullo stesso disco.") {
+                CardRow(icon: "plus.square.on.square", title: String(localized: "Duplica"),
+                        subtitle: String(localized: "Crea una copia indipendente sullo stesso disco.")) {
                     Button(busy ? "Copio…" : "Duplica") {
                         busy = true
                         Task {
@@ -599,8 +719,8 @@ struct BottleDetailView: View {
                     .disabled(busyHere)
                 }
                 Divider()
-                CardRow(icon: "trash", title: "Elimina container",
-                        subtitle: "Il container e i programmi installati vanno nel Cestino.", iconColor: .red) {
+                CardRow(icon: "trash", title: String(localized: "Elimina container"),
+                        subtitle: String(localized: "Il container e i programmi installati vanno nel Cestino."), iconColor: .red) {
                     Button("Elimina…", role: .destructive) { confirmDelete = true }
                         .buttonStyle(.soft)
                         .disabled(busyHere)
@@ -617,9 +737,7 @@ struct BottleDetailView: View {
         let recent = bottle.recentPrograms.filter { $0.standardizedFileURL != launcher?.program.standardizedFileURL }
         return HStack(spacing: 6) {
             Button {
-                if let launcher { start(launcher, bottle: bottle, engine: engine) }
-                else if let last = recent.first { run(last, bottle: bottle, engine: engine) }
-                else { pickAndRun(bottle, engine: engine) }
+                primaryRun(bottle, engine: engine)
             } label: {
                 Label(launcher.map { "Avvia \($0.launcher.name)" }
                         ?? recent.first.map { "Avvia \($0.deletingPathExtension().lastPathComponent)" }
@@ -652,6 +770,80 @@ struct BottleDetailView: View {
         .disabled(engine == nil)
     }
 
+    /// L'azione di «Avvia»: il launcher, altrimenti l'ultimo programma, altrimenti la scelta di un programma.
+    private func primaryRun(_ bottle: Bottle, engine: Engine?) {
+        let launcher = bottle.launcher
+        let recent = bottle.recentPrograms.filter { $0.standardizedFileURL != launcher?.program.standardizedFileURL }
+        if let launcher { start(launcher, bottle: bottle, engine: engine) }
+        else if let last = recent.first { run(last, bottle: bottle, engine: engine) }
+        else { pickAndRun(bottle, engine: engine) }
+    }
+
+    private func openTool(_ i: Int, _ bottle: Bottle, _ engine: Engine?) {
+        guard let name = Self.tools[i].name else { NSWorkspace.shared.open(bottle.driveC); return }
+        guard let engine else { return }
+        Task {
+            do { try await runner.runTool(name, in: bottle, engine: engine) } catch { errorText = error.localizedDescription }
+        }
+    }
+
+    // MARK: Controller
+
+    private func padRows(_ bottle: Bottle) -> [[DetailFocus]] {
+        let top: [DetailFocus] = runner.isActive(bottle) ? [.run, .closeAll] : [.run]
+        let n = max(1, Int((toolsWidth + 10) / (128 + 10)))
+        let tools = Self.tools.indices.map { DetailFocus.tool($0) }
+        return [top] + stride(from: 0, to: tools.count, by: n).map { Array(tools[$0 ..< min($0 + n, tools.count)]) }
+    }
+
+    private func padHints(_ bottle: Bottle) -> [PadHint] {
+        var h: [PadHint] = []
+        switch focus {
+        case .run:
+            let name = bottle.launcher?.launcher.name
+                ?? bottle.recentPrograms.first?.deletingPathExtension().lastPathComponent
+            h.append(PadHint(.a, name.map { String(localized: "Avvia \($0)") } ?? String(localized: "Esegui un programma")))
+        case .closeAll: h.append(PadHint(.a, String(localized: "Chiudi tutto")))
+        case .tool(let i): h.append(PadHint(.a, String(localized: "Apri \(Self.tools[i].title)")))
+        case nil: break
+        }
+        h.append(PadHint(.b, String(localized: "Indietro")))
+        return h
+    }
+
+    private func padCommand(_ c: PadCommand, _ bottle: Bottle) -> Bool {
+        let engine = engines.engine(bottle.file.engine)
+        let rows = padRows(bottle)
+        guard let current = focus, let r = rows.firstIndex(where: { $0.contains(current) }),
+              let col = rows[r].firstIndex(of: current) else {
+            if c == .press(.b) { dismiss(); return true }
+            if [.press(.menu), .press(.lb), .press(.rb)].contains(c) { return false }
+            focus = .run
+            return true
+        }
+        switch c {
+        case .up, .down:
+            let nr = r + (c == .up ? -1 : 1)
+            if rows.indices.contains(nr) { focus = rows[nr][min(col, rows[nr].count - 1)] }
+        case .left, .right:
+            let nc = col + (c == .left ? -1 : 1)
+            if rows[r].indices.contains(nc) { focus = rows[r][nc] }
+        case .press(.a):
+            switch current {
+            case .run: primaryRun(bottle, engine: engine)
+            case .closeAll:
+                if let engine { Task { await runner.killAll(bottle, engine: engine) } }
+                focus = .run
+            case .tool(let i): openTool(i, bottle, engine)
+            }
+        case .press(.b):
+            dismiss()
+        default:
+            return false
+        }
+        return true
+    }
+
     private func start(_ launcher: InstalledLauncher, bottle: Bottle, engine: Engine?) {
         guard let engine else { return }
         Task {
@@ -660,29 +852,19 @@ struct BottleDetailView: View {
         }
     }
 
-    private func tool(_ title: String, _ icon: String, _ name: String, _ bottle: Bottle, _ engine: Engine?) -> some View {
-        ActionTile(title: title, icon: icon) {
-            guard let engine else { return }
-            Task {
-                do { try await runner.runTool(name, in: bottle, engine: engine) } catch { errorText = error.localizedDescription }
-            }
-        }
-        .disabled(engine == nil)
-    }
-
     @ViewBuilder private func sessions(_ bottle: Bottle) -> some View {
         let list = runner.sessions.filter { $0.bottleID == bottle.id }
         let oldLogs = logFiles.filter { url in !list.contains { $0.log == url } }
         if !list.isEmpty || !oldLogs.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
-                SectionLabel(title: "Attività")
+                SectionLabel(title: String(localized: "Attività"))
                 VStack(alignment: .leading, spacing: 10) {
                     ForEach(Array(list.enumerated()), id: \.element.id) { i, s in
                         if i > 0 { Divider() }
                         CardRow(icon: s.ended == nil ? "play.circle.fill" : "checkmark.circle",
                                 title: s.title,
-                                subtitle: s.ended == nil ? "In esecuzione dalle \(s.started.formatted(date: .omitted, time: .shortened))"
-                                                         : "Terminato (codice \(s.exitCode ?? 0))",
+                                subtitle: s.ended == nil ? String(localized: "In esecuzione dalle \(s.started.formatted(date: .omitted, time: .shortened))")
+                                                         : String(localized: "Terminato (codice \(s.exitCode ?? 0))"),
                                 iconColor: s.ended == nil ? .green : .secondary) {
                             Button("Log") { logToShow = LogRef(url: s.log) }.buttonStyle(.soft).controlSize(.small)
                         }
@@ -725,8 +907,8 @@ struct BottleDetailView: View {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = ["exe", "msi", "bat"].compactMap { UTType(filenameExtension: $0) }
         panel.directoryURL = bottle.driveC
-        panel.prompt = "Esegui"
-        panel.message = "Scegli un programma Windows da eseguire in «\(bottle.name)»."
+        panel.prompt = String(localized: "Esegui")
+        panel.message = String(localized: "Scegli un programma Windows da eseguire in «\(bottle.name)».")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         run(url, bottle: bottle, engine: engine)
     }
@@ -750,12 +932,12 @@ struct BottleDetailView: View {
         let setups = setupFiles
         if !setups.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
-                SectionLabel(title: "Setup conservati")
+                SectionLabel(title: String(localized: "Setup conservati"))
                 VStack(alignment: .leading, spacing: 10) {
                     ForEach(Array(setups.enumerated()), id: \.element) { i, url in
                         if i > 0 { Divider() }
                         CardRow(icon: "shippingbox", title: url.deletingPathExtension().lastPathComponent,
-                                subtitle: "Se il launcher non parte più dopo un aggiornamento, reinstallalo.") {
+                                subtitle: String(localized: "Se il launcher non parte più dopo un aggiornamento, reinstallalo.")) {
                             Button("Reinstalla") { confirmReinstall = url }
                                 .buttonStyle(.soft)
                                 .disabled(engine == nil)
@@ -783,7 +965,7 @@ struct BottleDetailView: View {
                                 var b = bottle
                                 b.file.settings.renderer = r
                                 bottles.save(b)
-                                note = "Il container ora usa \(r.title). I giochi con impostazioni personalizzate mantengono il loro renderer."
+                                note = String(localized: "Il container ora usa \(r.title). I giochi con impostazioni personalizzate mantengono il loro renderer.")
                             }
                             .buttonStyle(.glassProminent)
                         }
@@ -887,7 +1069,7 @@ struct MoveContainerSheet: View {
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 6) {
                 GridRow { Text("Da").foregroundStyle(.secondary); Text(settings.place(of: bottle)?.title ?? bottle.folder.deletingLastPathComponent().path) }
                 GridRow { Text("A").foregroundStyle(.secondary); Text(place.title) }
-                GridRow { Text("Dimensione").foregroundStyle(.secondary); Text(size.map(Paths.bytes) ?? "calcolo…") }
+                GridRow { Text("Dimensione").foregroundStyle(.secondary); Text(size.map(Paths.bytes) ?? String(localized: "calcolo…")) }
                 GridRow {
                     Text("Spazio libero").foregroundStyle(.secondary)
                     Text(free.map(Paths.bytes) ?? "?")
@@ -902,7 +1084,7 @@ struct MoveContainerSheet: View {
             if let finished {
                 Label(finished, systemImage: "checkmark.circle.fill").foregroundStyle(.green)
             } else if let job {
-                CopyProgressView(job: job, doneText: "Copia verificata.")
+                CopyProgressView(job: job, doneText: String(localized: "Copia verificata."))
             } else {
                 Text("RMG copia il container, controlla la copia file per file e solo dopo, se vuoi, mette l'originale nel Cestino. I giochi restano in libreria: cambia solo il disco da cui si caricano.")
                     .font(.callout).foregroundStyle(.secondary)
@@ -950,20 +1132,20 @@ struct MoveContainerSheet: View {
     /// così i giochi usano solo la copia nuova).
     private func finish(trashOriginal: Bool, moved: Bool = false) {
         if moved {
-            finished = "Container spostato su «\(place.title)»."
+            finished = String(localized: "Container spostato su «\(place.title)».")
         } else if trashOriginal {
             do {
                 try FileManager.default.trashItem(at: bottle.folder, resultingItemURL: nil)
-                finished = "Container spostato su «\(place.title)». L'originale è nel Cestino."
+                finished = String(localized: "Container spostato su «\(place.title)». L'originale è nel Cestino.")
             } catch {
-                finished = "Container copiato su «\(place.title)», ma non sono riuscito a mettere l'originale nel Cestino: \(error.localizedDescription)"
+                finished = String(localized: "Container copiato su «\(place.title)», ma non sono riuscito a mettere l'originale nel Cestino: \(error.localizedDescription)")
             }
         } else {
             var old = bottle
             old.file.id = UUID()
             old.file.name = "\(bottle.name) (copia)"
             bottles.save(old)
-            finished = "Container copiato su «\(place.title)». L'originale resta come «\(old.file.name)»."
+            finished = String(localized: "Container copiato su «\(place.title)». L'originale resta come «\(old.file.name)».")
         }
         settings.refresh() // spazio libero dei dischi cambiato
         bottles.reload(settings)
