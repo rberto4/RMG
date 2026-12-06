@@ -331,6 +331,18 @@ final class WineRunner {
                              viaLauncher: (windowsDir(steam.installDir, in: bottle), 120))
             return
         }
+        if let epic = Launchers.launcher("epic"), let launcher = Launchers.program(of: epic, in: bottle),
+           let manifest = InstalledGames.epicManifests(in: bottle).first(where: { m in
+               exe.standardizedFileURL.path.lowercased().hasPrefix(m.installDir.standardizedFileURL.path.lowercased() + "/")
+           }) {
+            // Giochi di Epic: li avvia il launcher (accesso all'account), aprendolo se serve, come fa Steam.
+            try await launch([launcher.path] + epic.arguments
+                             + ["com.epicgames.launcher://apps/\(manifest.appID)?action=launch&silent=true"],
+                             title: game.name, in: bottle, engine: engine, settings: game.settings ?? bottle.file.settings,
+                             cwd: launcher.deletingLastPathComponent(), game: game,
+                             viaLauncher: (windowsDir(manifest.installDir, in: bottle), 120))
+            return
+        }
         try await launch([exe.path] + game.argumentList, title: game.name, in: bottle, engine: engine,
                          settings: game.settings ?? bottle.file.settings, cwd: exe.deletingLastPathComponent(), game: game)
     }

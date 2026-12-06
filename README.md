@@ -24,7 +24,7 @@
 
 - **One library.** Covers, artwork, play time and “Continue Playing”, in a familiar Apple-style interface.
 - **Launchers in one click.** Steam, Epic Games, GOG Galaxy, EA app, Ubisoft Connect, Battle.net, Rockstar and Amazon Games: RMG downloads, installs and opens them for you.
-- **Steam games appear on their own**, with cover art, as soon as they finish downloading.
+- **Games appear on their own.** Install with Steam, Epic Games, GOG Galaxy or Rockstar and the game shows up in your library, cover art included.
 - **Containers.** Each launcher lives in its own isolated Windows environment, on your Mac or on an external SSD.
 - **The right graphics, automatically.** D3DMetal for modern DirectX 11/12 games, DXVK and DXMT for older ones and launchers. Switch per game, instantly.
 - **Fixes, not error codes.** When a game quits, RMG reads the log and offers a one-click fix. Anti-cheat is detected and explained up front.

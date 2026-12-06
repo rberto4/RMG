@@ -403,8 +403,6 @@
 "Ferma" = "Stop";
 "Avvio…" = "Starting…";
 "Il container «%@» non è disponibile: collega il suo disco." = "Container “%@” isn’t available: connect its disk.";
-"Aggiunto da Steam: %@" = "Added from Steam: %@";
-"Aggiunti da Steam: %@" = "Added from Steam: %@";
 "Solo errori" = "Errors Only";
 "Copia" = "Copy";
 "Cerca nel log" = "Search the log";
@@ -507,8 +505,6 @@
 "Escluso" = "Excluded";
 "Escludi il disco da Spotlight" = "Exclude Disk from Spotlight";
 "Spotlight indicizzerebbe migliaia di file dei giochi rallentando il disco. L'esclusione vale per tutto il disco «%@»." = "Spotlight would index thousands of game files and slow the disk down. The exclusion applies to the whole “%@” disk.";
-"Aggiungi da sola i giochi installati con Steam" = "Automatically add games installed with Steam";
-"RMG controlla i container con Steam e aggiunge alla libreria i giochi installati, con copertina e sfondo (dal sito di Steam si chiede solo il numero del gioco). Un gioco tolto dalla libreria non viene riaggiunto." = "RMG checks containers with Steam and adds installed games to the library, with cover and background (Steam is only sent the game number). Games you remove aren’t added back.";
 "API key" = "API key";
 "facoltativa" = "optional";
 "Copertine" = "Covers";
@@ -562,3 +558,7 @@
 "sezione.container" = "Containers";
 "Disco scollegato" = "Disk Disconnected";
 "Il disco di un container è stato scollegato mentre un gioco era aperto: ho chiuso il gioco. I progressi non salvati potrebbero essere persi." = "A container’s disk was disconnected while a game was open, so the game was closed. Unsaved progress may be lost.";
+"Aggiungi da sola i giochi installati dai launcher" = "Automatically add games installed by launchers";
+"Aggiunto alla libreria: %@" = "Added to Library: %@";
+"Aggiunti alla libreria: %@" = "Added to Library: %@";
+"RMG controlla i container con Steam, Epic Games, GOG Galaxy e Rockstar Games e aggiunge alla libreria i giochi installati, con copertina e sfondo (a Steam si invia solo il numero del gioco, a SteamGridDB il nome). Un gioco tolto dalla libreria non viene riaggiunto." = "RMG checks containers with Steam, Epic Games, GOG Galaxy and Rockstar Games and adds installed games to the library, with cover and background (Steam only receives the game number, SteamGridDB the name). A game you remove from the library isn’t added back.";

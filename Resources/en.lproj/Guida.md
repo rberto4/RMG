@@ -27,8 +27,10 @@ For other programs use “Add Game” → “Install from a setup”, or Contain
 - RMG keeps a copy of setups (up to 2 GB) so you can run them again with “Reinstall”.
 - Some launchers show a black window for a few seconds at first: wait before closing it.
 
-## Steam games
-Games you install with Steam appear in the library automatically, with cover and background: RMG checks Steam containers at launch, when you switch back to RMG and every minute, so also when a download finishes. Games you remove from the library aren’t added back (you can always add them by hand). Turn this off in **Settings → Library**.
+## Games added automatically
+Games you install with **Steam, Epic Games, GOG Galaxy and Rockstar Games** appear in the library automatically, with cover and background (outside Steam, art comes from SteamGridDB if you have an API key). RMG checks containers at launch, when you switch back to RMG and every minute, so also when a download finishes. Games you remove from the library aren’t added back (you can always add them by hand). Turn this off in **Settings → Library**.
+
+Epic games start through the Epic launcher, like Steam games. GOG games start directly; Rockstar games from their “Play…” program, which opens the launcher.
 
 Steam games only start through Steam: with “Play” RMG has Steam launch them, opening it if needed. Game arguments are passed to Steam.
 
@@ -59,7 +61,7 @@ Open the container and, in “Saved Setups”, press “Reinstall” on the laun
 ## Anti-cheat
 RMG recognizes anti-cheats from their files and tells you on the game page.
 - **Kernel-level** (Vanguard, Ricochet, EA Javelin, FACEIT…): the game can’t run on Mac.
-- **BattlEye and Easy Anti-Cheat**: online play is almost always blocked. Single player works if the anti-cheat can be turned off, usually in the launcher settings or with a launch argument from the developer. For Steam games with Easy Anti-Cheat RMG tries this automatically (see “Steam games”).
+- **BattlEye and Easy Anti-Cheat**: online play is almost always blocked. Single player works if the anti-cheat can be turned off, usually in the launcher settings or with a launch argument from the developer. For Steam games with Easy Anti-Cheat RMG tries this automatically (see “Games added automatically”).
 
 ## In-game graphics settings
 If the game lets you choose between **DirectX 12** and **Vulkan**, choose DirectX 12: with D3DMetal it goes straight to Metal, while Vulkan goes through MoltenVK and is slower.

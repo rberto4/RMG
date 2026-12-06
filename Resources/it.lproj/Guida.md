@@ -27,8 +27,10 @@ Per gli altri programmi usa «Aggiungi gioco» → «Installa da un setup», opp
 - RMG conserva una copia dei setup (fino a 2 GB) per poterli rilanciare con «Reinstalla».
 - La prima finestra di alcuni launcher resta nera per qualche secondo: aspetta prima di chiuderla.
 
-## Giochi di Steam
-I giochi che installi con Steam compaiono da soli nella libreria, con copertina e sfondo: RMG controlla i container con Steam all'avvio, quando torni su RMG e ogni minuto, quindi anche quando un download finisce. Se togli un gioco dalla libreria non viene riaggiunto (puoi sempre aggiungerlo a mano). L'aggiunta automatica si spegne in **Impostazioni → Libreria**.
+## Giochi aggiunti da soli
+I giochi che installi con **Steam, Epic Games, GOG Galaxy e Rockstar Games** compaiono da soli nella libreria, con copertina e sfondo (fuori da Steam le immagini arrivano da SteamGridDB, se hai la API key). RMG controlla i container all'avvio, quando torni su RMG e ogni minuto, quindi anche quando un download finisce. Se togli un gioco dalla libreria non viene riaggiunto (puoi sempre aggiungerlo a mano). L'aggiunta automatica si spegne in **Impostazioni → Libreria**.
+
+I giochi di Epic partono tramite il launcher di Epic, come quelli di Steam. Quelli di GOG partono direttamente; quelli di Rockstar dal loro programma «Play…», che apre il launcher.
 
 I giochi di Steam partono solo tramite Steam: con «Gioca» RMG li fa avviare a Steam, aprendolo se è chiuso. Gli argomenti del gioco vengono passati a Steam.
 
@@ -59,7 +61,7 @@ Apri il container e, in «Setup conservati», premi «Reinstalla» sul setup del
 ## Anti-cheat
 RMG riconosce gli anti-cheat dai loro file e te lo dice nella scheda del gioco.
 - **A livello kernel** (Vanguard, Ricochet, EA Javelin, FACEIT…): il gioco non può funzionare su Mac.
-- **BattlEye ed Easy Anti-Cheat**: l'online è quasi sempre bloccato. Il single player funziona se l'anti-cheat si può disattivare, di solito nelle impostazioni del launcher o con un argomento di avvio indicato dallo sviluppatore. Per i giochi di Steam con Easy Anti-Cheat RMG lo salta da solo (vedi «Giochi di Steam»).
+- **BattlEye ed Easy Anti-Cheat**: l'online è quasi sempre bloccato. Il single player funziona se l'anti-cheat si può disattivare, di solito nelle impostazioni del launcher o con un argomento di avvio indicato dallo sviluppatore. Per i giochi di Steam con Easy Anti-Cheat RMG lo salta da solo (vedi «Giochi aggiunti da soli»).
 
 ## Impostazioni grafiche dentro il gioco
 Se il gioco permette di scegliere fra **DirectX 12** e **Vulkan**, scegli DirectX 12: con D3DMetal va su Metal direttamente, mentre Vulkan passa da MoltenVK ed è più lento.

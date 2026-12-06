@@ -464,7 +464,7 @@ private struct ImportedBanner: View {
         if !names.isEmpty {
             HStack(spacing: 10) {
                 Image(systemName: "sparkles").foregroundStyle(.tint)
-                Text(names.count == 1 ? "Aggiunto da Steam: \(names[0])" : "Aggiunti da Steam: \(names.formatted(.list(type: .and)))")
+                Text(names.count == 1 ? "Aggiunto alla libreria: \(names[0])" : "Aggiunti alla libreria: \(names.formatted(.list(type: .and)))")
                     .lineLimit(2)
                 Button("Chiudi", systemImage: "xmark") { library.justImported = [] }
                     .labelStyle(.iconOnly)

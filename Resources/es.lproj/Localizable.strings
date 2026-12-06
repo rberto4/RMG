@@ -403,8 +403,6 @@
 "Ferma" = "Detener";
 "Avvio…" = "Iniciando…";
 "Il container «%@» non è disponibile: collega il suo disco." = "El contenedor «%@» no está disponible: conecta su disco.";
-"Aggiunto da Steam: %@" = "Añadido desde Steam: %@";
-"Aggiunti da Steam: %@" = "Añadidos desde Steam: %@";
 "Solo errori" = "Solo errores";
 "Copia" = "Copiar";
 "Cerca nel log" = "Buscar en el registro";
@@ -507,8 +505,6 @@
 "Escluso" = "Excluido";
 "Escludi il disco da Spotlight" = "Excluir el disco de Spotlight";
 "Spotlight indicizzerebbe migliaia di file dei giochi rallentando il disco. L'esclusione vale per tutto il disco «%@»." = "Spotlight indexaría miles de archivos de juegos y ralentizaría el disco. La exclusión se aplica a todo el disco «%@».";
-"Aggiungi da sola i giochi installati con Steam" = "Añadir automáticamente los juegos instalados con Steam";
-"RMG controlla i container con Steam e aggiunge alla libreria i giochi installati, con copertina e sfondo (dal sito di Steam si chiede solo il numero del gioco). Un gioco tolto dalla libreria non viene riaggiunto." = "RMG revisa los contenedores con Steam y añade a la biblioteca los juegos instalados, con portada y fondo (a Steam solo se le envía el número del juego). Un juego quitado de la biblioteca no se vuelve a añadir.";
 "API key" = "API key";
 "facoltativa" = "opcional";
 "Copertine" = "Portadas";
@@ -562,3 +558,7 @@
 "sezione.container" = "Contenedores";
 "Disco scollegato" = "Disco desconectado";
 "Il disco di un container è stato scollegato mentre un gioco era aperto: ho chiuso il gioco. I progressi non salvati potrebbero essere persi." = "Se desconectó el disco de un contenedor con un juego abierto: he cerrado el juego. El progreso no guardado podría perderse.";
+"Aggiungi da sola i giochi installati dai launcher" = "Añadir automáticamente los juegos instalados por los launchers";
+"Aggiunto alla libreria: %@" = "Añadido a la biblioteca: %@";
+"Aggiunti alla libreria: %@" = "Añadidos a la biblioteca: %@";
+"RMG controlla i container con Steam, Epic Games, GOG Galaxy e Rockstar Games e aggiunge alla libreria i giochi installati, con copertina e sfondo (a Steam si invia solo il numero del gioco, a SteamGridDB il nome). Un gioco tolto dalla libreria non viene riaggiunto." = "RMG revisa los contenedores con Steam, Epic Games, GOG Galaxy y Rockstar Games y añade a la biblioteca los juegos instalados, con portada y fondo (a Steam solo se envía el número del juego, a SteamGridDB el nombre). Un juego que quitas de la biblioteca no se vuelve a añadir.";

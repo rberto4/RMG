@@ -16,6 +16,8 @@ nonisolated struct Game: Codable, Identifiable, Hashable, Sendable {
     var lastPlayed: Date?
     var lastSessionSeconds: Double?
     var added = Date.now
+    /// Gioco aggiunto da solo (vedi `InstalledGames`): la chiave per non riaggiungerlo se l'utente lo toglie.
+    var importKey: String?
 
     /// Cartella dell'exe in formato Windows, per riconoscere i processi del gioco (es. GTA5_Enhanced.exe lanciato da PlayGTAV.exe).
     var windowsDir: String {
@@ -118,7 +120,7 @@ final class LibraryStore {
     func add(_ game: Game, settings: AppSettings) {
         games.append(game)
         // Aggiunto a mano: se era stato tolto, l'aggiunta automatica torna a seguirlo.
-        if let key = InstalledGames.importKey(bottleID: game.bottleID, exe: game.exe) { ignoredImports.remove(key) }
+        if let key = Self.importKey(of: game) { ignoredImports.remove(key) }
         save(settings)
     }
 
@@ -138,8 +140,7 @@ final class LibraryStore {
         }
         justImported.removeAll { $0 == game.id }
         // Se è un gioco installato con un launcher, non lo riaggiungo da solo.
-        if let key = InstalledGames.importKey(bottleID: game.bottleID, exe: game.exe),
-           !games.contains(where: { InstalledGames.importKey(bottleID: $0.bottleID, exe: $0.exe) == key }) {
+        if let key = Self.importKey(of: game), !games.contains(where: { Self.importKey(of: $0) == key }) {
             ignoredImports.insert(key)
         }
         save(settings)
@@ -147,20 +148,34 @@ final class LibraryStore {
 
     // MARK: Aggiunta automatica
 
-    /// Aggiunge i giochi installati nei container (Steam) che non sono ancora in libreria, con copertina e sfondo.
+    private static func importKey(of game: Game) -> String? {
+        game.importKey ?? InstalledGames.importKey(bottleID: game.bottleID, exe: game.exe)
+    }
+
+    /// Il gioco è già in libreria: stessa chiave, oppure un gioco dello stesso container con l'eseguibile nella sua cartella
+    /// (per esempio aggiunto a mano prima).
+    private func owns(_ f: InstalledGames.Found, in bottle: Bottle) -> Bool {
+        games.contains { g in
+            Self.importKey(of: g) == f.key || (g.bottleID == bottle.id && g.exe.lowercased().hasPrefix(f.folder + "/"))
+        }
+    }
+
+    /// Aggiunge i giochi installati nei container (Steam, Epic, GOG, Rockstar) che non sono ancora in libreria,
+    /// con copertina e sfondo.
     func importInstalled(from bottles: [Bottle], settings: AppSettings) async {
         guard settings.autoImport, !importing, !bottles.isEmpty else { return }
         importing = true
         defer { importing = false }
-        let known = ignoredImports.union(games.compactMap { InstalledGames.importKey(bottleID: $0.bottleID, exe: $0.exe) })
+        let known = ignoredImports.union(games.compactMap(Self.importKey))
         let found = await Task.detached(priority: .utility) {
-            bottles.flatMap { InstalledGames.steam(in: $0, skipping: known) }
+            bottles.flatMap { InstalledGames.all(in: $0, skipping: known) }
         }.value
         let key = settings.steamGridDBKey
         for f in found {
             guard let bottle = bottles.first(where: { f.key.hasPrefix($0.id.uuidString + ":") }),
-                  !games.contains(where: { InstalledGames.importKey(bottleID: $0.bottleID, exe: $0.exe) == f.key }) else { continue }
-            let game = Game(name: f.name, bottleID: bottle.id, bottleName: bottle.name, exe: f.exe)
+                  !ignoredImports.contains(f.key), !owns(f, in: bottle) else { continue }
+            var game = Game(name: f.name, bottleID: bottle.id, bottleName: bottle.name, exe: f.exe)
+            game.importKey = f.key
             games.append(game)
             justImported.append(game.id)
             save(settings)

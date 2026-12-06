@@ -86,12 +86,12 @@ struct SettingsView: View {
             }
 
             Section {
-                Toggle("Aggiungi da sola i giochi installati con Steam",
+                Toggle("Aggiungi da sola i giochi installati dai launcher",
                        isOn: Binding(get: { settings.autoImport }, set: { settings.autoImport = $0 }))
             } header: {
                 Text("Libreria")
             } footer: {
-                Text("RMG controlla i container con Steam e aggiunge alla libreria i giochi installati, con copertina e sfondo (dal sito di Steam si chiede solo il numero del gioco). Un gioco tolto dalla libreria non viene riaggiunto.")
+                Text("RMG controlla i container con Steam, Epic Games, GOG Galaxy e Rockstar Games e aggiunge alla libreria i giochi installati, con copertina e sfondo (a Steam si invia solo il numero del gioco, a SteamGridDB il nome). Un gioco tolto dalla libreria non viene riaggiunto.")
             }
             .id(7)
 

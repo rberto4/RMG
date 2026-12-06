@@ -27,8 +27,10 @@ Pour les autres programmes, utilisez « Ajouter un jeu » → « Installer depui
 - RMG conserve une copie des setups (jusqu’à 2 Go) pour les relancer avec « Réinstaller ».
 - La première fenêtre de certains launchers reste noire quelques secondes : patientez avant de la fermer.
 
-## Jeux Steam
-Les jeux installés avec Steam apparaissent automatiquement dans la bibliothèque, avec jaquette et arrière-plan : RMG vérifie les conteneurs avec Steam au lancement, quand vous revenez sur RMG et chaque minute, donc aussi à la fin d’un téléchargement. Un jeu retiré de la bibliothèque n’est pas rajouté (vous pouvez toujours l’ajouter à la main). Désactivez-le dans **Réglages → Bibliothèque**.
+## Jeux ajoutés automatiquement
+Les jeux installés avec **Steam, Epic Games, GOG Galaxy et Rockstar Games** apparaissent automatiquement dans la bibliothèque, avec jaquette et arrière-plan (hors Steam, les images viennent de SteamGridDB si vous avez une clé API). RMG vérifie les conteneurs au lancement, quand vous revenez sur RMG et chaque minute, donc aussi à la fin d’un téléchargement. Un jeu retiré de la bibliothèque n’est pas rajouté (vous pouvez toujours l’ajouter à la main). Désactivez-le dans **Réglages → Bibliothèque**.
+
+Les jeux Epic démarrent via le launcher Epic, comme ceux de Steam. Les jeux GOG démarrent directement ; ceux de Rockstar via leur programme « Play… », qui ouvre le launcher.
 
 Les jeux Steam ne démarrent que via Steam : avec « Jouer », RMG les fait lancer par Steam, en l’ouvrant si besoin. Les arguments du jeu sont transmis à Steam.
 
@@ -59,7 +61,7 @@ Ouvrez le conteneur et, dans « Setups conservés », appuyez sur « Réinstalle
 ## Anti-triche
 RMG reconnaît les anti-triche à leurs fichiers et vous l’indique sur la fiche du jeu.
 - **Au niveau du noyau** (Vanguard, Ricochet, EA Javelin, FACEIT…) : le jeu ne peut pas fonctionner sur Mac.
-- **BattlEye et Easy Anti-Cheat** : le jeu en ligne est presque toujours bloqué. Le solo fonctionne si l’anti-triche peut être désactivé, généralement dans les réglages du launcher ou avec un argument de lancement indiqué par le développeur. Pour les jeux Steam avec Easy Anti-Cheat, RMG essaie automatiquement (voir « Jeux Steam »).
+- **BattlEye et Easy Anti-Cheat** : le jeu en ligne est presque toujours bloqué. Le solo fonctionne si l’anti-triche peut être désactivé, généralement dans les réglages du launcher ou avec un argument de lancement indiqué par le développeur. Pour les jeux Steam avec Easy Anti-Cheat, RMG essaie automatiquement (voir « Jeux ajoutés automatiquement »).
 
 ## Réglages graphiques dans le jeu
 Si le jeu permet de choisir entre **DirectX 12** et **Vulkan**, choisissez DirectX 12 : avec D3DMetal il passe directement par Metal, tandis que Vulkan passe par MoltenVK et est plus lent.
